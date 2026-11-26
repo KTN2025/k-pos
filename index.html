@@ -1777,6 +1777,7 @@ let cfgVer='',cfgWarned=false;
 function applyCfg(c,ver){const imgs={},src={};S.menu.forEach(m=>{imgs[m.id]=m.img;src[m.id]=m.imgSrc});
   const st=S.settings;const keep={device:st.device,qrImage:st.qrImage,cover:st.cover||'',logo:st.logo||'',gasUrl:st.gasUrl,mainDevice:st.mainDevice,uiScale:st.uiScale,paper:st.paper,kitchen:st.kitchen,lockMin:st.lockMin,publicUrl:st.publicUrl,kfcImg:st.kfcImg};
   Object.assign(S,{pay:c.pay,cats:c.cats,menu:c.menu.map(m=>({...m,img:imgs[m.id]||'',imgSrc:src[m.id]})),zones:c.zones,tables:c.tables,decos:c.decos||[]});
+  if(Array.isArray(S.pay)&&!S.pay.some(p=>p.type==='credit'))S.pay.push({id:'credit',name:'ติดไว้ก่อน',type:'credit',on:true});
   if(c.users&&c.users.length&&c.users.some(u=>u.role==='owner'))S.users=SUP?[supUser(),...c.users]:c.users;
   S.settings={...S.settings,...c.settings,...keep};S.demo=false;S.cfgVer=ver||S.cfgVer;S.cfgHash=strHash(JSON.stringify(cfgPayload()));saveNow();applyTheme();
   if(S.menu.some(m=>m.kfcId&&!m.img)&&st.kfcImg!==false)pullKfcPhotos(false);
