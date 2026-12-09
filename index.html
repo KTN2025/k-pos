@@ -12,6 +12,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
 <script src="config.js"></script>
+<script src="web-extras.js" defer></script>
 <style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:0}img{max-width:100%}</style>
 <title>K-POS ร้านอาหาร</title>
 
@@ -927,13 +928,13 @@ function renderReports(){
 }
 
 /* ================= SETTINGS ================= */
-const TABS=[['shop','ร้านค้า'],['menu','เมนู'],['plan','ผังร้าน/โต๊ะ'],['pay','การชำระเงิน'],['features','ครัว & QR สั่งอาหาร','manager'],['members','สมาชิก','manager'],['look','สี & ธีม'],['users','ผู้ใช้ & PIN','owner'],['device','เครื่อง & การพิมพ์'],['link','เชื่อมต่อ & K-Food cost','owner'],['data','ข้อมูล','owner']];
+const TABS=[['shop','ร้านค้า'],['menu','เมนู'],['plan','ผังร้าน/โต๊ะ'],['pay','การชำระเงิน'],['features','ครัว & QR สั่งอาหาร','manager'],['members','สมาชิก','manager'],['look','สี & ธีม'],['users','ผู้ใช้ & PIN','owner'],['device','เครื่อง & การพิมพ์'],['screen','หน้าจอ & จอลูกค้า'],['guide','คู่มือ'],['link','เชื่อมต่อ & K-Food cost','owner'],['data','ข้อมูล','owner']];
 function renderSettings(){
   $('#view').innerHTML=`<div class="pagehead"><h1>ตั้งค่า</h1>${S.demo?'<span class="demo-flag">กำลังใช้ข้อมูลตัวอย่าง</span>':''}<button class="btn primary" data-a="saveAll" style="min-width:150px">💾 บันทึกทั้งหมด</button></div>
     <div class="tabs">${TABS.filter(t=>!t[2]||can(t[2])).map(([k,v])=>`<button class="chip ${settingsTab===k?'on':''}" data-a="stab" data-t="${k}">${v}</button>`).join('')}</div>
     <div class="scroll" id="sbody"></div>`;
   const tab=TABS.find(t=>t[0]===settingsTab);if(!tab||(tab[2]&&!can(tab[2]))){settingsTab='shop';return renderSettings()}
-  ({shop:setShop,menu:setMenu,plan:setPlan,pay:setPay,users:setUsers,device:setDevice,look:setLook,features:setFeatures,members:setMembers,link:setLink,data:setData})[settingsTab]();
+  ({shop:setShop,menu:setMenu,plan:setPlan,pay:setPay,users:setUsers,device:setDevice,screen:()=>window.KWeb?KWeb.renderScreen($('#sbody')):0,guide:()=>window.KWeb?KWeb.renderGuide($('#sbody')):0,look:setLook,features:setFeatures,members:setMembers,link:setLink,data:setData})[settingsTab]();
 }
 function bindInputs(root){
   root.querySelectorAll('[data-bind]').forEach(el=>{

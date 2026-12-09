@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="th"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>K-POS customer</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:#111;color:#1b1b1b;font-family:system-ui,-apple-system,"Noto Sans Thai","Sarabun",Roboto,sans-serif}
+:root{--ac:#d6243a;--u:min(1vw,1.6vh)}
+.scr{position:absolute;inset:0;display:none;background:#fff}
+.on{display:block}
+/* idle slideshow */
+.sl{position:absolute;inset:0;background-size:contain;background-repeat:no-repeat;background-position:center;background-color:#000;opacity:0;transition:opacity .9s}
+.sl.show{opacity:1}
+.bar{position:absolute;left:0;right:0;bottom:0;padding:calc(var(--u)*1.6) calc(var(--u)*3);background:rgba(0,0,0,.55);color:#fff;font-size:calc(var(--u)*3.4);display:flex;justify-content:space-between;gap:12px}
+.welcome{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(var(--u)*2);background:var(--ac);color:#fff;text-align:center;padding:5vw}
+.welcome b{font-size:calc(var(--u)*9);font-weight:600}
+.welcome span{font-size:calc(var(--u)*4)}
+/* cart */
+#cart{display:none;grid-template-columns:3fr 2fr}
+#cart.on{display:grid}
+.lst{padding:calc(var(--u)*2.5) calc(var(--u)*3);overflow:hidden;display:flex;flex-direction:column;gap:calc(var(--u)*1.2)}
+.hd{font-size:calc(var(--u)*3.6);color:#666;padding-bottom:calc(var(--u)*1);border-bottom:2px solid #eee}
+.it{display:grid;grid-template-columns:auto 1fr auto;gap:calc(var(--u)*2);align-items:baseline;font-size:calc(var(--u)*4.2);padding:calc(var(--u)*.8) 0;border-bottom:1px solid #f0f0f0}
+.it .q{color:var(--ac);font-weight:600;min-width:2.2em}
+.it small{display:block;color:#888;font-size:.62em}
+.it .t{font-weight:600;font-variant-numeric:tabular-nums}
+.sum{background:#f6f6f6;display:flex;flex-direction:column;justify-content:flex-end;padding:calc(var(--u)*3);gap:calc(var(--u)*1.2)}
+.rw{display:flex;justify-content:space-between;font-size:calc(var(--u)*3.6);color:#555;font-variant-numeric:tabular-nums}
+.tt{margin-top:calc(var(--u)*1.5);padding-top:calc(var(--u)*2);border-top:2px solid #ddd;font-size:calc(var(--u)*3.8);color:#333}
+.tt b{display:block;font-size:calc(var(--u)*12);color:var(--ac);font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
+/* pay */
+#pay{background:#fff;text-align:center}
+#pay.on{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(var(--u)*2)}
+#pay .a{font-size:calc(var(--u)*3.8);color:#555}
+#pay .m{font-size:calc(var(--u)*8.5);font-weight:700;color:var(--ac);font-variant-numeric:tabular-nums}
+#pay img{height:min(44vh,40vw);width:min(44vh,40vw);object-fit:contain;border:2px solid #eee;border-radius:12px;padding:10px;background:#fff}
+#pay .s{font-size:calc(var(--u)*3.6);color:#333}
+</style></head>
+<body>
+<div class="scr on" id="idle"><div class="sl" id="s1"></div><div class="sl" id="s2"></div>
+  <div class="welcome" id="wel"><b id="wn">ยินดีต้อนรับ</b><span>K-POS</span></div>
+  <div class="bar" id="bar" style="display:none"><span id="bn"></span><span>ยินดีต้อนรับ</span></div></div>
+<div class="scr" id="cart"><div class="lst"><div class="hd" id="ch"></div><div id="items"></div></div><div class="sum"><div id="rows"></div><div class="tt">ยอดชำระ<b id="tot"></b></div></div></div>
+<div class="scr" id="pay"><div class="a" id="pl"></div><div class="m" id="pm"></div><img id="pq" alt="QR"><div class="s">สแกนเพื่อชำระเงิน</div></div>
+<script>
+var urls=[],sec=8,idx=0,front=1,timer=null,mode='idle',st={};
+function $(i){return document.getElementById(i)}
+function esc(t){return String(t==null?'':t).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function show(m){mode=m;['idle','cart','pay'].forEach(function(k){$(k).classList.toggle('on',k===m)})}
+function slide(){
+  if(!urls.length){return}
+  var a=$('s'+front),b=$('s'+(front===1?2:1));
+  idx=(idx+1)%urls.length;
+  b.style.backgroundImage='url("'+urls[idx]+'")';
+  b.classList.add('show');a.classList.remove('show');front=front===1?2:1;
+}
+function cdConfig(c){
+  var nu=(c.urls||[]),same=nu.join('|')===urls.join('|');
+  sec=c.sec||8;
+  if(!same){
+    urls=nu;idx=-1;front=2;clearInterval(timer);$('s1').classList.remove('show');$('s2').classList.remove('show');
+    $('wel').style.display=urls.length?'none':'flex';
+    if(urls.length){slide();timer=setInterval(slide,sec*1000)}
+  }
+}
+function cdUpdate(s){
+  st=s||{};
+  var shop=st.shop||'';
+  if(st.accent)document.documentElement.style.setProperty('--ac',st.accent);
+  $('wn').textContent=shop?('ยินดีต้อนรับสู่ '+shop):'ยินดีต้อนรับ';
+  $('bn').textContent=shop;$('bar').style.display=(shop&&urls.length)?'flex':'none';
+  if(st.mode==='pay'&&st.qr){
+    $('pl').textContent=st.label||'ยอดที่ต้องชำระ';$('pm').textContent=st.amount||st.total||'';$('pq').src=st.qr;show('pay');return;
+  }
+  if(st.mode==='cart'&&st.items&&st.items.length){
+    $('ch').textContent=st.label||'รายการสั่งซื้อ';
+    $('items').innerHTML=st.items.map(function(i){return '<div class="it"><span class="q">'+esc(i.q)+' x</span><span>'+esc(i.n)+(i.o?'<small>'+esc(i.o)+'</small>':'')+'</span><span class="t">'+esc(i.t)+'</span></div>'}).join('');
+    $('rows').innerHTML=(st.rows||[]).map(function(r){return '<div class="rw"><span>'+esc(r.l)+'</span><span>'+esc(r.v)+'</span></div>'}).join('');
+    $('tot').textContent=st.total||'';show('cart');return;
+  }
+  show('idle');
+}
+
+// ---- web mode: receive data from the K-POS window ----
+try{var ch=new BroadcastChannel('kpos-cd');
+ch.onmessage=function(e){var m=e.data||{};if(m.t==='cfg')cdConfig(m.cfg);if(m.t==='state')cdUpdate(m.st)};
+ch.postMessage({t:'hello'});setInterval(function(){ch.postMessage({t:'hello'})},5000);}catch(e){}
+document.addEventListener('dblclick',function(){var d=document.documentElement;if(!document.fullscreenElement&&d.requestFullscreen)d.requestFullscreen();else if(document.exitFullscreen)document.exitFullscreen()});
+</script></body></html>
