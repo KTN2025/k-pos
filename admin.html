@@ -100,7 +100,8 @@ function seenHtml(s){if(!s.lastSeen)return '<div class="seen"><span class="dot">
   return `<div class="seen"><span class="dot ${d<=1?'g':d<=7?'a':''}"></span>ใช้งานล่าสุด ${dtt(s.lastSeen)}${(s.sys||{}).lastDevice?' · '+esc(s.sys.lastDevice):''}${d>7?' · เงียบมา '+Math.floor(d)+' วัน':''}</div>`}
 function shopHead(s){const L=links(s.code),left=Math.ceil((s.expiry-D.now)/DAY),sus=s.status==='suspended';
   const pays=D.payments.filter(p=>p.code===s.code).sort((a,b)=>b.at-a.at);
-  const ev=[{at:s.created,t:'สร้างร้านใหม่ รหัส '+s.code}].concat(pays.map(p=>({at:p.at,t:p.status==='ยืนยัน'?'ชำระเงิน '+p.pkg+' ฿'+fmt(p.price)+' ยืนยันแล้ว':p.status==='รอตรวจ'?'แจ้งชำระ '+p.pkg+' ฿'+fmt(p.price)+' (รอตรวจสลิป)':'สลิปไม่ถูกต้อง '+p.pkg}))).concat(s.lastSeen?[{at:s.lastSeen,t:'เปิดใช้งานล่าสุด'+((s.sys||{}).lastDevice?' · '+s.sys.lastDevice:'')}]:[]).filter(e=>e.at).sort((a,b)=>b.at-a.at);
+  const lg=(D.log||[]).filter(l=>l.at&&String(l.d).indexOf(s.code)===0).map(l=>({at:l.at,t:(l.t||'บันทึก')+(String(l.d).slice(s.code.length).trim()?' · '+String(l.d).slice(s.code.length).trim():'')}));
+  const ev=lg.concat([{at:s.created,t:'สร้างร้านใหม่ รหัส '+s.code}]).concat(pays.map(p=>({at:p.at,t:p.status==='ยืนยัน'?'ชำระเงิน '+p.pkg+' ฿'+fmt(p.price)+' ยืนยันแล้ว':p.status==='รอตรวจ'?'แจ้งชำระ '+p.pkg+' ฿'+fmt(p.price)+' (รอตรวจสลิป)':'สลิปไม่ถูกต้อง '+p.pkg}))).concat(s.lastSeen?[{at:s.lastSeen,t:'เปิดใช้งานล่าสุด'+((s.sys||{}).lastDevice?' · '+s.sys.lastDevice:'')}]:[]).filter(e=>e.at).sort((a,b)=>b.at-a.at);
   return `<div class="card">${seenHtml(s)}
     <div class="codebox"><div><div class="lbl">รหัสร้านลูกค้า</div><b>${esc(s.code)}</b></div><button class="cbtn" data-copy="${esc(s.code)}" data-msg="คัดลอกรหัสร้านแล้ว">คัดลอกรหัส</button></div>
     <div class="kv"><div><small>ใช้ได้ถึง</small><b>${dt(s.expiry)}</b></div><div><small>${left>=0?'เหลือ':'เลยกำหนด'}</small><b>${Math.abs(left)} วัน</b></div></div>
