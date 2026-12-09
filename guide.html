@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>คู่มือใช้งาน K-POS</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&display=swap">
+<style>
+:root{--brand:#0F5A48;--bg:#EEF2EF;--ink:#15231E;--muted:#5B6B64;--line:#D5DDD8;--accent:#E3A21A}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Anuphan,system-ui,sans-serif}
+header{background:#0B4337;color:#fff;padding:22px 16px}header h1{margin:0;font-size:24px}header p{margin:4px 0 0;opacity:.8}
+main{max-width:720px;margin:0 auto;padding:14px 16px 40px;display:grid;gap:10px}
+details{background:#fff;border-radius:14px;padding:4px 16px}summary{font-weight:700;padding:12px 0;cursor:pointer;font-size:17px}
+details[open] summary{border-bottom:1px solid var(--line);margin-bottom:8px}
+ol,ul{padding-left:22px;margin:6px 0 12px}li{margin:3px 0}.tag{display:inline-block;background:#FBEFD2;color:#8A5A00;border-radius:8px;font-size:12px;font-weight:700;padding:1px 8px}
+.help{background:var(--brand);color:#fff;border-radius:14px;padding:16px;text-align:center}.help a{display:inline-block;margin-top:8px;background:#fff;color:var(--brand);font-weight:700;padding:10px 18px;border-radius:12px;text-decoration:none}
+footer{text-align:center;color:var(--muted);font-size:12px;padding:10px}
+</style>
+</head>
+<body>
+<header><h1>คู่มือใช้งาน K-POS</h1><p>กดหัวข้อเพื่อดูวิธีใช้</p></header>
+<main>
+<details open><summary>ขายและรับชำระเงิน</summary>
+<ol><li>ไปที่เมนู <b>ขาย</b> แล้วแตะเมนูอาหารเพื่อเพิ่มลงตะกร้า</li><li>ปรับจำนวนด้วยปุ่ม + / − ใส่หมายเหตุได้ที่รายการ</li><li>กด <b>ชำระเงิน</b> เลือกเงินสด โอน/PromptPay หรือช่องทางอื่น</li><li>ถ้าเลือก PromptPay จะมี QR ให้ลูกค้าสแกน เมื่อเสร็จระบบออกใบเสร็จให้</li></ol></details>
+<details><summary>โต๊ะและใบสั่งเข้าครัว</summary>
+<ul><li>เมนู <b>โต๊ะ</b>: แตะโต๊ะเพื่อเปิดบิล เพิ่มรายการ แล้วกดส่งเข้าครัว</li><li>ใบสั่งครัวจะพิมพ์ออกเครื่องพิมพ์ครัว หรือขึ้นจอครัว (ตั้งค่าได้ที่ ตั้งค่า → ครัว)</li><li>เมนู <b>ครัว</b>: ดูรายการที่ต้องทำและกดเมื่อทำเสร็จ</li></ul></details>
+<details><summary>ลูกค้าสั่งผ่าน QR</summary>
+<ul><li>เปิด QR สั่งอาหารที่ ตั้งค่า → ครัว &amp; QR สั่งอาหาร แล้วพิมพ์ติดโต๊ะ</li><li>เมื่อลูกค้าสั่ง จะมีแจ้งเตือนในแอป กดรับออเดอร์เพื่อส่งเข้าครัว</li><li>เปิด "รับออเดอร์ QR เข้าครัวอัตโนมัติ" ถ้าอยากให้ปริ้นทันทีโดยไม่ต้องกดรับ</li></ul></details>
+<details><summary>ค้างจ่าย และสต๊อก</summary>
+<ul><li><b>ค้างจ่าย</b>: บันทึกบิลที่ลูกค้ายังไม่จ่าย ตามเก็บและรับชำระภายหลังได้</li><li><b>สต๊อก</b>: ตั้งจำนวนวัตถุดิบ/สินค้า ระบบตัดสต๊อกเมื่อขาย และเตือนเมื่อใกล้หมด</li></ul></details>
+<details><summary>ตั้งค่าเครื่องพิมพ์</summary>
+<ul><li>ไปที่ ตั้งค่า → เครื่องพิมพ์ เลือกประเภทและขนาดกระดาษ</li><li>เครื่องพิมพ์ครัว WiFi: ใส่ IP ของเครื่องพิมพ์ (พอร์ต 9100) แล้วกดทดสอบพิมพ์</li><li>ถ้าไม่ออก ตรวจว่าเครื่องพิมพ์กับแอปอยู่ WiFi เดียวกัน</li></ul></details>
+<details><summary>จอลูกค้า <span class="tag">เฉพาะเครื่อง Sunmi</span></summary>
+<ul><li>จอที่สองของเครื่องแสดงโฆษณา สลับเป็นรายการสั่งและยอดรวม และ QR ตอนจ่ายเงิน</li><li>ใส่ลิงก์รูปโฆษณาและตั้งเวลาสไลด์ที่ ตั้งค่า → จอลูกค้า</li><li>ถ้าจอไม่ขึ้น กดปุ่ม "ตรวจจอลูกค้า"</li></ul></details>
+<details><summary>ปิดกะ และดูรายงาน</summary>
+<ul><li>เมนู <b>รายงาน</b>: ดูยอดขายรายวัน แยกตามช่องทางจ่าย</li><li>ก่อนปิดร้าน ตรวจยอดเงินสดในลิ้นชักให้ตรงกับระบบ</li></ul></details>
+<div class="help">ต้องการความช่วยเหลือ?<br>ติดต่อทีมงาน KTN BUSINESS SOLUTION ทาง LINE<br><a href="https://lin.ee/RmteuQA" target="_blank" rel="noopener">แชทกับทีมงาน</a></div>
+</main>
+<footer>ระบบโดย KTN BUSINESS SOLUTION CO.,LTD</footer>
+</body>
+</html>
