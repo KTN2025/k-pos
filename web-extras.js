@@ -82,7 +82,11 @@
     return st;
   }
 
-  function cfgMsg(){var c=cfg();return {urls:(c.adsUrls||'').split(/\s+/).filter(function(u){return /^https?:\/\//.test(u)}),sec:c.adsSec||8}}
+
+  function fitImg(file,cb){var r=new FileReader();r.onload=function(){var im=new Image();im.onload=function(){var W=1280,sc=Math.min(1,W/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*sc);c.height=Math.round(im.height*sc);var x=c.getContext('2d');x.fillStyle='#000';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);cb(c.toDataURL('image/jpeg',0.72))};im.onerror=function(){cb('')};im.src=r.result};r.onerror=function(){cb('')};r.readAsDataURL(file)}
+  function adsList(t){return (t||'').split(/\s+/).filter(function(u){return /^(https?:\/\/|data:image\/)/.test(u)})}
+  function adsGrid(list){return list.map(function(u,i){return '<div style="position:relative;width:96px;height:64px;border-radius:8px;overflow:hidden;border:1px solid var(--line);background:#000"><img src="'+(u.indexOf('data:')===0?u:esc(u))+'" style="width:100%;height:100%;object-fit:cover"><button type="button" data-del="'+i+'" aria-label="ลบรูป" style="position:absolute;top:2px;right:2px;width:22px;height:22px;border-radius:11px;background:rgba(0,0,0,.65);color:#fff;font-size:14px;line-height:20px">×</button></div>'}).join('')}
+  function cfgMsg(){var c=cfg();return {urls:adsList(c.adsUrls),sec:c.adsSec||8}}
   function pushAll(){if(!ch)return;ch.postMessage({t:'cfg',cfg:cfgMsg()});lastState=JSON.stringify(custState());ch.postMessage({t:'state',st:JSON.parse(lastState)})}
   function pushCust(){if(!ch)return;var j=JSON.stringify(custState());if(j!==lastState){lastState=j;ch.postMessage({t:'state',st:JSON.parse(j)})}}
   if(ch){ch.onmessage=function(e){if(e.data&&e.data.t==='hello')pushAll()};
@@ -110,14 +114,21 @@
     NAVS.map(function(n){return '<div class="toggle"><span class="tt"><b>'+n[1]+'</b></span>'+sw('kw_nv_'+n[0],hid.indexOf(n[0])<0)+'</div>'}).join('')+
     '<div class="sect"><h3>จอลูกค้า</h3></div>'+
     '<p class="lbl" style="margin:0">ว่างเล่นโฆษณา · ขายแสดงรายการและยอด · จ่าย QR แสดง QR พร้อมเพย์</p>'+
-    '<div class="field"><label for="kw_ads">ลิงก์รูปโฆษณา (บรรทัดละ 1 ลิงก์ ขึ้นต้น https)</label><textarea id="kw_ads" rows="4" placeholder="https://.../promo1.jpg">'+esc(s.adsUrls||'')+'</textarea></div>'+
+    '<div class="lbl">รูปโฆษณา (เลือกจากเครื่องได้เลย ย่อรูปให้อัตโนมัติ สูงสุด 8 รูป)</div><div id="kw_grid" style="display:flex;gap:8px;flex-wrap:wrap">'+adsGrid(adsList(s.adsUrls))+'</div>'+
+    '<div><button type="button" class="btn" id="kw_add">+ เพิ่มรูปจากเครื่อง</button><input type="file" id="kw_file" accept="image/*" multiple hidden></div>'+
+    '<details><summary class="lbl" style="cursor:pointer">หรือใส่เป็นลิงก์รูป</summary><div class="field"><textarea id="kw_ads" rows="3" placeholder="https://.../promo1.jpg (บรรทัดละ 1 ลิงก์)">'+esc(adsList(s.adsUrls).filter(function(u){return u.indexOf('data:')!==0}).join('\n'))+'</textarea></div></details>'+
     '<div class="field"><label for="kw_sec">เปลี่ยนรูปทุกกี่วินาที</label><input id="kw_sec" inputmode="numeric" value="'+(s.adsSec||8)+'"></div>'+
     '<div><button type="button" class="btn primary" id="kw_open">เปิดจอลูกค้า</button></div></div>';
     var $=function(i){return body.querySelector('#'+i)};
     $('kw_pos').addEventListener('click',function(e){var b=e.target.closest('button[data-p]');if(!b)return;Array.prototype.forEach.call($('kw_pos').children,function(x){x.classList.toggle('on',x===b)});save({cartPos:b.dataset.p});applyUi(cfg())});
     NAVS.forEach(function(n){$('kw_nv_'+n[0]).addEventListener('change',function(){save({navHidden:NAVS.filter(function(m){return !$('kw_nv_'+m[0]).checked}).map(function(m){return m[0]}).join(',')});applyUi(cfg())})});
-    function ads(){save({adsUrls:$('kw_ads').value.trim(),adsSec:parseInt($('kw_sec').value,10)||8});pushAll()}
+    var imgs=adsList(s.adsUrls).filter(function(u){return u.indexOf('data:')===0});
+    function ads(){var links=adsList($('kw_ads').value);try{save({adsUrls:imgs.concat(links).join('\n'),adsSec:parseInt($('kw_sec').value,10)||8})}catch(e){}$('kw_grid').innerHTML=adsGrid(imgs.concat(links));pushAll()}
     $('kw_ads').addEventListener('change',ads);$('kw_sec').addEventListener('change',ads);
+    $('kw_add').addEventListener('click',function(){$('kw_file').click()});
+    $('kw_file').addEventListener('change',function(e){var fs=Array.prototype.slice.call(e.target.files||[]);var n=fs.length;if(!n)return;
+      fs.forEach(function(f){fitImg(f,function(d){if(d&&imgs.length<8)imgs.push(d);if(--n===0){ads();e.target.value=''}})})});
+    $('kw_grid').addEventListener('click',function(e){var b=e.target.closest('button[data-del]');if(!b)return;var i=+b.dataset.del;if(i<imgs.length)imgs.splice(i,1);else{var ls=$('kw_ads').value.split(/\s+/).filter(Boolean);ls.splice(i-imgs.length,1);$('kw_ads').value=ls.join('\n')}ads()});
     $('kw_open').addEventListener('click',function(){ads();openCust()});
   }
   function renderGuide(body){
