@@ -1680,7 +1680,7 @@ function sendKitchen(b,silent){
 function kitchenHTML(t,title){const F="font-family:KSarabun,'TH Sarabun New',Sarabun,sans-serif;font-weight:700";return `<div class="receipt" style="${F};font-size:20px;line-height:1.2"><div class="c big" style="${F};font-size:30px">${title||'ใบสั่งครัว'}</div><div class="c big" style="${F};font-size:34px">${esc(t.label)}</div>
   <div class="rr" style="${F};font-size:18px"><span>${tstr(t.at)}</span><span>${esc(t.by||'')}</span></div><hr>
   ${t.items.map(i=>`<div style="${F};font-size:30px;margin:4px 0">${i.qty} x ${esc(i.name)}</div>${i.opts.length||i.note?`<div style="${F};padding-left:16px;font-size:24px">${esc([...i.opts,i.note].filter(Boolean).join(', '))}</div>`:''}`).join('')}
-  <hr><div class="c" style="font-size:12px">K-POS · ${esc(t.device)}</div></div>`}
+  <hr><div class="c" style="font-size:12px">K-POS · ${esc(t.device)}</div><div class="c" style="font-size:11px">ระบบโดย KTN BUSINESS SOLUTION CO.,LTD</div></div>`}
 async function flushKitchen(){if(!S.kq||!S.kq.length||!srv()||!navigator.onLine)return;
   try{const j=await api('POST',null,{action:'kitchen',tickets:S.kq.slice(0,20)});const ok=new Set(j.saved||[]);S.kq=S.kq.filter(t=>!ok.has(t.id));saveNow()}catch(e){}}
 let kdsVer='',kdsT=null,kdsData=[],kdsSeen=new Set();
