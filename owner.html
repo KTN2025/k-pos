@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#14332b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="K-POS เจ้าของ">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>K-POS · เจ้าของร้าน</title>
+<style>
+:root{--bg:#f4f1ec;--card:#fff;--ink:#1b1b1b;--muted:#7a756d;--brand:#14332b;--ok:#2e9f5a;--warn:#e8883a;--line:#e5e0d8}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:"Sarabun","Noto Sans Thai",system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+header{background:var(--brand);color:#fff;padding:calc(12px + env(safe-area-inset-top)) 16px 10px;position:sticky;top:0;z-index:5}
+header h1{margin:0;font-size:19px}header small{opacity:.75;font-size:12.5px}
+.tabs{display:flex;gap:6px;margin-top:10px}.tabs button{flex:1;border:0;border-radius:10px;padding:9px 4px;font:inherit;font-size:15px;background:rgba(255,255,255,.14);color:#fff}.tabs button.on{background:#fff;color:var(--brand);font-weight:700}
+main{padding:14px 14px calc(30px + env(safe-area-inset-bottom));max-width:720px;margin:0 auto}
+.seg{display:flex;gap:6px;margin-bottom:12px}.seg button{flex:1;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px;font:inherit}.seg button.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px}.kpi{background:var(--card);border-radius:14px;padding:12px 14px}.kpi.hl{grid-column:1/-1;background:var(--brand);color:#fff}.kpi .k{font-size:13px;opacity:.75}.kpi .v{font-size:28px;font-weight:700;margin-top:2px}.kpi:not(.hl) .v{font-size:22px}
+.panel{background:var(--card);border-radius:14px;padding:12px 14px;margin-top:12px}.panel h3{margin:0 0 8px;font-size:15px}
+.row{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px dashed var(--line)}.row:last-child{border:0}
+.bar{height:8px;background:#eee;border-radius:6px;overflow:hidden;margin-top:4px}.bar i{display:block;height:100%;background:var(--ok)}
+.sum{display:flex;gap:8px;margin-bottom:12px}.sum div{flex:1;background:var(--card);border-radius:12px;padding:10px;text-align:center}.sum b{display:block;font-size:22px}
+.zone{margin:14px 0 6px;font-weight:700;color:var(--muted);font-size:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:8px}
+.t{border:0;border-radius:12px;padding:10px 6px;text-align:center;font:inherit;background:var(--card);border:2px solid var(--line);min-height:74px}
+.t b{display:block;font-size:17px}.t small{display:block;color:var(--muted);font-size:12.5px}
+.t.open{background:#fff3e6;border-color:var(--warn)}.t.free{border-color:#cfe8d8}.t.free b{color:var(--ok)}.t.open small{color:#a9591b;font-weight:700}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;z-index:20}.modal>div{background:#fff;width:100%;max-height:80vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px 16px calc(20px + env(safe-area-inset-bottom));max-width:720px;margin:0 auto}
+.muted{color:var(--muted);font-size:13px}.err{background:#fde8e6;color:#a8281b;border-radius:10px;padding:10px;margin:10px 0}
+.login{max-width:340px;margin:12vh auto;background:var(--card);border-radius:18px;padding:22px;text-align:center}
+.login input{width:100%;font:inherit;font-size:26px;text-align:center;padding:10px;border:1px solid var(--line);border-radius:12px;margin:10px 0;letter-spacing:6px}
+.login button,.btn{width:100%;border:0;border-radius:12px;background:var(--brand);color:#fff;font:inherit;font-size:17px;padding:12px}
+footer{text-align:center;color:var(--muted);font-size:12px;padding:14px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="config.js"></script>
+<script>
+(function(){
+var $=function(s){return document.querySelector(s)};
+var esc=function(x){return String(x==null?'':x).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})};
+var fmt=function(n){return Number(n||0).toLocaleString('th-TH',{maximumFractionDigits:0})};
+var SRV=window.K_POS_SERVER||'';
+var q=new URLSearchParams(location.search);
+var LS={get:function(k){try{return localStorage.getItem(k)}catch(e){return null}},set:function(k,v){try{localStorage.setItem(k,v)}catch(e){}},del:function(k){try{localStorage.removeItem(k)}catch(e){}}};
+var shop=(q.get('shop')||LS.get('kpos-owner-shop')||'').toUpperCase();
+var CFG=null,tab='sum',days=1,SUM=null,TB={},tbAt=0,timer=null,authed=LS.get('kpos-owner-ok')==='1'&&!!shop;
+async function get(p){
+  var u=SRV+(SRV.indexOf('?')>=0?'&':'?')+new URLSearchParams(Object.assign({shop:shop},p));
+  var r=await fetch(u),j=await r.json();if(j.error)throw new Error(j.error);return j}
+function loginView(msg){
+  $('#app').innerHTML='<div class="login"><h2 style="margin:0">K-POS เจ้าของร้าน</h2><p class="muted">ดูยอดขายและสถานะโต๊ะ</p>'+
+  '<input id="sc" placeholder="รหัสร้าน" value="'+esc(shop)+'" style="font-size:20px;letter-spacing:2px;text-transform:uppercase">'+
+  '<input id="pin" type="password" inputmode="numeric" placeholder="PIN เจ้าของ">'+
+  (msg?'<div class="err">'+esc(msg)+'</div>':'')+'<button id="go">เข้าสู่ระบบ</button></div>';
+  $('#go').onclick=login;$('#pin').onkeydown=function(e){if(e.key==='Enter')login()}}
+async function login(){
+  var sc=$('#sc').value.trim().toUpperCase(),pin=$('#pin').value.trim();
+  if(!sc||!pin){loginView('กรอกรหัสร้านและ PIN');return}
+  shop=sc;$('#go').textContent='กำลังตรวจสอบ…';
+  try{var j=await get({action:'getConfig'});if(!j.config)throw new Error('ไม่พบข้อมูลร้านนี้');
+    var o=(j.config.users||[]).filter(function(u){return u.role==='owner'&&String(u.pin)===pin})[0];
+    if(!o){loginView('PIN ไม่ถูกต้อง หรือไม่ใช่เจ้าของร้าน');return}
+    CFG=j.config;LS.set('kpos-owner-shop',shop);LS.set('kpos-owner-ok','1');authed=true;start()}
+  catch(e){loginView('เข้าไม่ได้: '+e.message)}}
+function logout(){LS.del('kpos-owner-ok');authed=false;clearInterval(timer);loginView('')}
+function shell(){
+  var nm=(CFG&&CFG.settings&&CFG.settings.shopName)||shop;
+  $('#app').innerHTML='<header><h1>'+esc(nm)+'</h1><small id="upd">กำลังโหลด…</small> <small style="float:right;cursor:pointer" id="out">ออก</small>'+
+  '<div class="tabs"><button data-t="sum">ภาพรวม</button><button data-t="tbl">โต๊ะ</button></div></header><main id="main"></main><footer>ระบบโดย KTN BUSINESS SOLUTION CO.,LTD</footer>';
+  $('#out').onclick=logout;
+  document.querySelectorAll('.tabs button').forEach(function(b){b.onclick=function(){tab=b.dataset.t;paint();if(tab==='tbl')loadTables();else loadSum()}});
+}
+function paint(){
+  document.querySelectorAll('.tabs button').forEach(function(b){b.classList.toggle('on',b.dataset.t===tab)});
+  if(tab==='sum')paintSum();else paintTbl()}
+async function loadSum(){
+  try{SUM=await get({action:'summary',days:days});stamp()}catch(e){SUM={err:e.message}}
+  if(tab==='sum')paintSum()}
+function stamp(){var d=new Date();var el=$('#upd');if(el)el.textContent='อัปเดต '+('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2)+' · แตะแท็บเพื่อรีเฟรช'}
+function paintSum(){
+  var h='<div class="seg">'+[[1,'วันนี้'],[7,'7 วัน'],[30,'30 วัน']].map(function(x){return '<button data-d="'+x[0]+'" class="'+(days===x[0]?'on':'')+'">'+x[1]+'</button>'}).join('')+'</div>';
+  if(!SUM){h+='<p class="muted">กำลังโหลด…</p>'}
+  else if(SUM.err){h+='<div class="err">โหลดยอดขายไม่ได้: '+esc(SUM.err)+'</div>'}
+  else{
+    var bs=SUM.branches||[],T=SUM.totals||{},a={sales:0,bills:0,cost:0,cash:0,qr:0,gov:0,cust:0,other:0};
+    bs.forEach(function(b){var t=T[b]||{};Object.keys(a).forEach(function(k){a[k]+=Number(t[k])||0})});
+    h+='<div class="kpis"><div class="kpi hl"><div class="k">ยอดขาย'+(days===1?'วันนี้':' '+days+' วัน')+'</div><div class="v">฿'+fmt(a.sales)+'</div></div>'+
+    '<div class="kpi"><div class="k">จำนวนบิล</div><div class="v">'+fmt(a.bills)+'</div></div>'+
+    '<div class="kpi"><div class="k">เฉลี่ยต่อบิล</div><div class="v">฿'+fmt(a.bills?a.sales/a.bills:0)+'</div></div></div>';
+    h+='<div class="panel"><h3>แยกช่องทางชำระ</h3>'+[['เงินสด',a.cash],['โอน / QR',a.qr],['ไทยช่วยไทย-รัฐ',a.gov],['ติดไว้/อื่น ๆ',a.cust+a.other]].map(function(x){var p=a.sales?x[1]/a.sales*100:0;return '<div style="margin:6px 0"><div class="row" style="border:0;padding:0"><span>'+x[0]+'</span><b>฿'+fmt(x[1])+'</b></div><div class="bar"><i style="width:'+p+'%"></i></div></div>'}).join('')+'</div>';
+    if(bs.length>1){var mx=Math.max.apply(null,bs.map(function(b){return (T[b]||{}).sales||0}).concat([1]));
+      h+='<div class="panel"><h3>เทียบสาขา</h3>'+bs.map(function(b){var t=T[b]||{};return '<div style="margin:6px 0"><div class="row" style="border:0;padding:0"><span>'+esc(b)+' <small class="muted">'+(t.bills||0)+' บิล</small></span><b>฿'+fmt(t.sales)+'</b></div><div class="bar"><i style="width:'+((t.sales||0)/mx*100)+'%"></i></div></div>'}).join('')+'</div>'}
+    h+='<p class="muted" style="margin-top:12px">ยอดมาจากเครื่องร้านที่ซิงก์ขึ้นระบบแล้ว อาจช้าได้ประมาณ 1 นาที</p>'}
+  $('#main').innerHTML=h;
+  document.querySelectorAll('.seg button').forEach(function(b){b.onclick=function(){days=+b.dataset.d;SUM=null;paintSum();loadSum()}})}
+async function loadTables(){
+  var tabs=(CFG&&CFG.tables)||[];var i=0;
+  async function worker(){while(i<tabs.length){var t=tabs[i++];try{var j=await get({action:'tableBill',t:t.id});TB[t.id]=j&&j.bill&&!j.paid?j.bill:null}catch(e){TB[t.id]=TB[t.id]||null}}}
+  await Promise.all([worker(),worker(),worker(),worker()]);tbAt=Date.now();stamp();if(tab==='tbl')paintTbl()}
+function since(ms){var m=Math.max(1,Math.round((Date.now()-ms)/60000));return m<60?m+' นาที':Math.floor(m/60)+' ชม. '+(m%60)+' น.'}
+function paintTbl(){
+  var tabs=(CFG&&CFG.tables)||[],zones=(CFG&&CFG.zones)||[];
+  var open=tabs.filter(function(t){return TB[t.id]}).length;
+  var h='<div class="sum"><div><b style="color:var(--warn)">'+open+'</b>เปิดอยู่</div><div><b style="color:var(--ok)">'+(tabs.length-open)+'</b>ว่าง</div><div><b>'+fmt(tabs.reduce(function(s,t){return s+(TB[t.id]?Number(TB[t.id].total)||0:0)},0))+'</b>ยอดค้างรวม ฿</div></div>';
+  var zs=zones.length?zones:[{id:'',name:'โต๊ะทั้งหมด'}];
+  zs.forEach(function(z){var ts=tabs.filter(function(t){return zones.length?t.zone===z.id:true});if(!ts.length)return;
+    h+='<div class="zone">'+esc(z.name)+'</div><div class="grid">'+ts.map(function(t){var b=TB[t.id];
+      return '<button class="t '+(b?'open':'free')+'" data-id="'+esc(t.id)+'"><b>'+esc(t.name)+'</b>'+(b?'<small>฿'+fmt(b.total)+'</small><small style="font-weight:400">'+(b.updatedAt?since(b.updatedAt):'')+'</small>':'<small>ว่าง</small>')+'</button>'}).join('')+'</div>'});
+  if(!tbAt)h+='<p class="muted">กำลังโหลดสถานะโต๊ะ…</p>';
+  h+='<p class="muted" style="margin-top:14px">แสดงเฉพาะโต๊ะที่ร้านเปิด "QR สั่งอาหาร" ไว้ เพราะระบบจะส่งบิลโต๊ะขึ้นมาให้</p>';
+  $('#main').innerHTML=h;
+  document.querySelectorAll('.t').forEach(function(b){b.onclick=function(){tableModal(b.dataset.id)}})}
+function tableModal(id){
+  var t=((CFG&&CFG.tables)||[]).filter(function(x){return x.id===id})[0]||{},b=TB[id];
+  var h='<h3 style="margin:0 0 8px">โต๊ะ '+esc(t.name||'')+'</h3>';
+  if(!b)h+='<p class="muted">โต๊ะนี้ว่าง ไม่มีบิลเปิดอยู่</p>';
+  else{h+=(b.items||[]).map(function(i){return '<div class="row"><span>'+esc(i.qty)+' × '+esc(i.name)+((i.opts&&i.opts.length)?'<br><small class="muted">'+esc(i.opts.join(', '))+'</small>':'')+'</span><span>'+fmt(i.price*i.qty)+'</span></div>'}).join('')+
+    '<div class="row"><b>รวม</b><b>฿'+fmt(b.total)+'</b></div>'+(b.updatedAt?'<p class="muted">อัปเดตล่าสุด '+since(b.updatedAt)+'ที่แล้ว</p>':'')}
+  var m=document.createElement('div');m.className='modal';m.innerHTML='<div>'+h+'<button class="btn" style="margin-top:12px">ปิด</button></div>';
+  m.onclick=function(e){if(e.target===m||e.target.className==='btn')m.remove()};document.body.appendChild(m)}
+async function start(){
+  shell();paint();
+  if(!CFG){try{var j=await get({action:'getConfig'});CFG=j.config}catch(e){}}
+  shell();paint();loadSum();loadTables();
+  clearInterval(timer);timer=setInterval(function(){if(document.hidden)return;if(tab==='tbl')loadTables();else loadSum()},30000)}
+if(authed)start();else loginView('');
+if('serviceWorker' in navigator&&location.protocol==='https:'){}
+})();
+</script>
+</body>
+</html>
