@@ -1697,17 +1697,18 @@ A.sendKitchen=()=>{const b=cur();if(sendKitchen(b))toast('ส่งครัว�
 let qrVer='',qrInbox=[],qrCalls=[],qrSeen=new Set(),qrT=null;
 function qrPending(){return qrInbox.length+qrCalls.length}
 function qrOn(){return !!(S.settings.qr||{}).on&&!!srv()}
-let alarmT=null,muteUntil=0;
+let alarmT=null,muteUntil=0;const autoQr=new Set();
 function alarmTick(){if(!qrPending()){stopAlarm();return}if(Date.now()>muteUntil)beep(8)}
 function startAlarm(){if(alarmT)return;alarmTick();alarmT=setInterval(alarmTick,4300)}
 function stopAlarm(){clearInterval(alarmT);alarmT=null}
 async function pollQr(){clearTimeout(qrT);if(!qrOn()){qrT=null;stopAlarm();return}
   if(navigator.onLine&&S.session){try{const j=await api('GET',{action:'qrList',since:qrVer});if(!j.same){qrVer=j.ver;qrInbox=j.orders||[];qrCalls=j.calls||[];
     const nw=[...qrInbox,...qrCalls].filter(o=>!qrSeen.has(o.id));[...qrInbox,...qrCalls].forEach(o=>qrSeen.add(o.id));updQrBadge();
+    if(kset().on&&kset().qrAuto){for(const o of nw.filter(x=>x.type!=='call'&&x.type!=='pay'&&x.items&&!autoQr.has(x.id))){autoQr.add(o.id);try{await acceptQr(o,true)}catch(e){autoQr.delete(o.id)}}}
     if(nw.length){muteUntil=0;const c=nw.filter(x=>x.type==='call').length,pp=nw.filter(x=>x.type==='pay').length,od=nw.length-c-pp;
       toast([od?'ออเดอร์ใหม่ '+od:'',c?'เรียกพนักงาน '+c:'',pp?'แจ้งชำระเงิน '+pp:''].filter(Boolean).join(' · '));if(!$('#modalRoot').innerHTML||$('#qrBox'))A.qrInbox()}}}catch(e){}}
   if(qrPending())startAlarm();else stopAlarm();
-  qrT=setTimeout(pollQr,qrPending()?5000:8000)}
+  qrT=setTimeout(pollQr,qrPending()?3000:3500)}
 function updQrBadge(){const n=qrPending();if(!n)stopAlarm();const b=$('#qrBtn');if(b){b.hidden=!qrOn();b.innerHTML='ลูกค้า QR'+(n?` <span class="count">${n}</span>`:'');b.classList.toggle('ring',!!n)}}
 A.callDone=async el=>{const id=el.dataset.id;qrCalls=qrCalls.filter(x=>x.id!==id);updQrBadge();A.qrInbox();try{await api('POST',null,{action:'callDone',id,status:el.dataset.s||'รับทราบ'})}catch(e){toast('แจ้งกลับไม่สำเร็จ: '+e.message)}};
 A.payConfirm=async el=>{const c=qrCalls.find(x=>x.id===el.dataset.id);if(!c)return;const b=Object.values(S.bills).find(x=>x.tableId===c.tableId);
@@ -1734,7 +1735,8 @@ A.qrInbox=()=>{const calls=qrCalls.map(c=>{const b=Object.values(S.bills).find(x
     ${o.items.map(i=>`<div class="rr" style="display:flex;justify-content:space-between"><span>${i.qty} × ${esc(i.name)}${i.opts&&i.opts.length?' <small class="lbl">('+esc(i.opts.map(x=>x.name).join(', '))+')</small>':''}${i.note?' <small class="lbl">“'+esc(i.note)+'”</small>':''}</span></div>`).join('')}
     ${o.note?`<div class="note">${esc(o.note)}</div>`:''}<div style="display:flex;gap:8px;justify-content:flex-end;align-items:center"><b class="num" style="margin-right:auto">฿${fmt(o.total)}</b><button class="btn danger" data-a="qrReject" data-id="${o.id}">ปฏิเสธ</button><button class="btn primary" data-a="qrAccept" data-id="${o.id}">รับออเดอร์</button></div></div>`).join('')}</div>`:(calls?'':'<p class="lbl">ไม่มีรายการใหม่</p>')}</div>`,'wide')};
 A.qrRefresh=()=>{qrVer='';pollQr().then(A.qrInbox)};
-A.qrAccept=async el=>{const o=qrInbox.find(x=>x.id===el.dataset.id);if(!o)return;if(shiftGate()){A.shiftOpen();return}
+A.qrAccept=el=>{const o=qrInbox.find(x=>x.id===el.dataset.id);if(o)return acceptQr(o,false)};
+async function acceptQr(o,auto){if(!auto&&shiftGate()){A.shiftOpen();return}
   let b=o.tableId?Object.values(S.bills).find(x=>x.tableId===o.tableId):null;
   if(!b){b={id:uid(),type:o.tableId?'dine':'take',tableId:o.tableId||null,items:[],disc:null,channel:'QR โต๊ะ',openedAt:Date.now(),note:o.tableId?'':'QR '+tstr(o.at)};S.bills[b.id]=b}
   if(o.member&&mset().on){let mm=findMember(o.member);if(!mm){mm={phone:o.member,name:'',points:0,total:0,visits:0,updatedAt:0,synced:true};S.members.push(mm)}b.member=o.member}
@@ -1742,7 +1744,7 @@ A.qrAccept=async el=>{const o=qrInbox.find(x=>x.id===el.dataset.id);if(!o)return
   saveNow();qrInbox=qrInbox.filter(x=>x!==o);updQrBadge();
   if(kset().on&&kset().qrAuto)sendKitchen(b,true);
   try{await api('POST',null,{action:'qrSet',id:o.id,status:'รับแล้ว',device:S.settings.device})}catch(e){toast('รับในเครื่องแล้ว แต่แจ้งกลับลูกค้าไม่สำเร็จ')}
-  A.qrInbox();toast('เพิ่มเข้าบิล '+billLabel(b)+' แล้ว');if(view==='tables')renderTables();if(view==='sell')renderSell()};
+  if(!auto)A.qrInbox();toast((auto?'ออเดอร์ QR เข้าครัวอัตโนมัติ · ':'เพิ่มเข้าบิล ')+billLabel(b)+(auto?'':' แล้ว'));if(view==='tables')renderTables();if(view==='sell')renderSell()}
 A.qrReject=async el=>{const id=el.dataset.id;qrInbox=qrInbox.filter(x=>x.id!==id);updQrBadge();A.qrInbox();try{await api('POST',null,{action:'qrSet',id,status:'ปฏิเสธ',device:S.settings.device})}catch(e){}};
 function appBase(){
   const here=/^https?:/.test(location.protocol)&&!/claude|anthropic/.test(location.hostname)?location.href.replace(/[#?].*$/,'').replace(/[^/]*$/,''):'';
@@ -1772,7 +1774,7 @@ A.qrTables=()=>{if(!srv())return toast('ต้องใส่ลิงก์ Web
 A.qrPrint=()=>printHTML((window._qrCards||[]).map(c=>`<div class="receipt" style="page-break-after:always;text-align:center"><div class="big">${esc(S.settings.shopName)}</div><div style="font-size:22px;font-weight:700;margin:6px 0">${esc(c.label)}</div><img src="${c.img}" style="width:62mm;height:62mm" alt=""><div>สแกนเพื่อดูเมนูและสั่งอาหาร</div><div style="margin-top:8px;border-top:1px dashed #000;padding-top:6px;font-size:11px;line-height:1.5">สั่งอาหารผ่านระบบ <b style="font-size:14px">K-POS</b><br>ระบบโดย KTN BUSINESS SOLUTION CO.,LTD<br>สนใจใช้ระบบนี้ที่ร้านคุณ LINE: lin.ee/RmteuQA</div></div>`).join(''));
 
 /* auto-push menu/tables for QR page & other devices */
-function cfgPayload(){const c=JSON.parse(JSON.stringify({users:S.users.filter(u=>u.id!=='__ktn'),settings:S.settings,pay:S.pay,cats:S.cats,menu:S.menu,zones:S.zones,tables:S.tables,decos:S.decos}));c.menu.forEach(m=>{m.img='';delete m.imgSrc});c.settings.qrImage='';delete c.settings.cover;delete c.settings.logo;delete c.settings.device;return c}
+function cfgPayload(){const c=JSON.parse(JSON.stringify({users:S.users.filter(u=>u.id!=='__ktn'),settings:S.settings,pay:S.pay,cats:S.cats,menu:S.menu,zones:S.zones,tables:S.tables,decos:S.decos}));c.menu.forEach(m=>{m.img='';delete m.imgSrc});c.settings.qrImage='';delete c.settings.cover;delete c.settings.logo;delete c.settings.device;if(c.settings.qr&&c.settings.qr.pay===false)c.settings.promptpay='';return c}
 function strHash(s){let h=5381;for(let i=0;i<s.length;i++)h=(h*33+s.charCodeAt(i))|0;return String(h)}
 let cfgVer='',cfgWarned=false;
 function applyCfg(c,ver){const imgs={},src={};S.menu.forEach(m=>{imgs[m.id]=m.img;src[m.id]=m.imgSrc});
@@ -1883,9 +1885,10 @@ function setFeatures(){const k=kset(),q=S.settings.qr||{};
     ${T('พิมพ์ใบสั่งครัว','พิมพ์ที่เครื่องพิมพ์ของเครื่องนี้','settings.kitchen.print',k.print)}
     ${T('ส่งขึ้นจอครัว (KDS)','จอ/แท็บเล็ตในครัวเปิดเมนู “ครัว” ดูออเดอร์ (ต้องออนไลน์)','settings.kitchen.kds',k.kds,true)}
     ${T('บิลกลับบ้าน/เดลิเวอรี ส่งครัวอัตโนมัติตอนชำระเงิน','','settings.kitchen.onPay',k.onPay)}
-    ${T('ออเดอร์ QR ที่รับแล้ว ส่งครัวทันที','','settings.kitchen.qrAuto',k.qrAuto)}
+    ${T('ออเดอร์ QR: รับเข้าบิลและส่งครัวอัตโนมัติ','ลูกค้าสั่งปุ๊บ ใบสั่งครัวออกทันที ไม่ต้องกดรับ (ต้องเปิดแอปและล็อกอินค้างไว้)','settings.kitchen.qrAuto',k.qrAuto)}
     <div class="sect"><h3>QR สั่งอาหารที่โต๊ะ</h3></div>
     ${T('เปิดรับออเดอร์จากลูกค้าผ่าน QR','ลูกค้าสแกน QR ที่โต๊ะ สั่งเอง แล้ว POS มีเสียงเตือน (ต้องออนไลน์)','settings.qr.on',q.on,true)}
+    ${T('ให้ลูกค้าจ่ายเองจากหน้าสั่งอาหาร','ลูกค้าเห็นบิล สแกนพร้อมเพย์ แนบสลิป แล้วกดแจ้งชำระ (ต้องกด "ส่งเมนูขึ้นตอนนี้" หลังเปลี่ยน)','settings.qr.pay',q.pay!==false)}
     ${F('ลิงก์หน้าเว็บของแอป (GitHub Pages)','settings.publicUrl',S.settings.publicUrl||'',{ph:'https://ktn2025.github.io/ktn-pos/',hint:'ใช้สร้างลิงก์ใน QR'})}
     ${T('เครื่องหลัก: ส่งเมนู/โต๊ะขึ้น Sheet อัตโนมัติ','เปิดไว้เครื่องเดียว เพื่อให้หน้า QR และเครื่องอื่นเห็นเมนูล่าสุด','settings.mainDevice',S.settings.mainDevice)}
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" data-a="qrTables">สร้าง/พิมพ์ QR ทุกโต๊ะ</button><button class="btn" data-a="pushNow">ส่งเมนูขึ้นตอนนี้</button></div>
