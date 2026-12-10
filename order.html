@@ -309,7 +309,7 @@ $('#q').addEventListener('input',e=>{query=e.target.value;active='';render()});
 applyLang();keep();
 (async()=>{if(!API){$('#shop').textContent=t('badLink');$('#list').innerHTML=`<div class="empty">${t('rescan')}</div>`;return}
   try{const j=await get({action:'publicMenu'});M=j.menu;
-    if(M.theme&&M.theme.brand){document.documentElement.style.setProperty('--brand',M.theme.brand);document.documentElement.style.setProperty('--accent',M.theme.accent||'#F77F00')}
+    {const th=M.theme&&M.theme.unlocked?M.theme:{};document.documentElement.style.setProperty('--brand',th.brand||'#0F5A48');document.documentElement.style.setProperty('--accent',th.accent||'#E3A21A')}
     document.title=M.shopName+' · '+t('title');$('#shop').textContent=M.shopName;$('#branch').textContent=M.branch||'';
     const lg=$('#logo');lg.textContent=(M.shopName||'K').trim().slice(0,1);
     $('#acts').hidden=false;$('#aCall').hidden=!TID;$('#aBill').hidden=!TID;$('#aMem').hidden=!(M.member&&M.member.on);if(MEM)setMem(MEM);

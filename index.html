@@ -1634,7 +1634,7 @@ function mixc(a,b,t){const x=hx(a),y=hx(b);return toHex(x.map((v,i)=>v+(y[i]-v)*
 function lum(h){const c=hx(h).map(v=>{v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)});return .2126*c[0]+.7152*c[1]+.0722*c[2]}
 function inkOn(h){return lum(h)>.42?'#15140F':'#FFFFFF'}
 function applyTheme(){
-  const t=S.settings.theme||{};const br=t.brand||'#0F5A48',ac=t.accent||'#E3A21A';
+  const t=S.settings.theme||{};const br=(t.unlocked&&t.brand)||'#0F5A48',ac=(t.unlocked&&t.accent)||'#E3A21A'; // สีถูกล็อกจนกว่าจะใส่รหัสจากแอดมิน
   const L=`--brand:${br};--brand-2:${mixc(br,'#000000',.45)};--brand-ink:${inkOn(br)};--brand-soft:${mixc(br,'#FFFFFF',.86)};--accent:${ac};--accent-ink:${inkOn(ac)};--accent-soft:${mixc(ac,'#FFFFFF',.82)};--bg:${mixc(br,'#F4F5F3',.94)};--sunk:${mixc(br,'#E9ECEA',.9)};--line:${mixc(br,'#D9DEDB',.88)};`;
   const bd=mixc(br,'#FFFFFF',.35);
   const D=`--brand:${bd};--brand-2:${mixc(br,'#000000',.7)};--brand-ink:${inkOn(bd)};--brand-soft:${mixc(br,'#0B0D0C',.72)};--accent:${mixc(ac,'#FFFFFF',.1)};--accent-ink:${inkOn(ac)};--accent-soft:${mixc(ac,'#0B0D0C',.78)};--bg:${mixc(br,'#0B0D0C',.93)};--surface:${mixc(br,'#131615',.92)};--sunk:${mixc(br,'#1A1E1C',.88)};--line:${mixc(br,'#262B29',.85)};`;
@@ -1643,7 +1643,15 @@ function applyTheme(){
   const m=t.mode||'auto';if(m==='auto')document.documentElement.removeAttribute('data-theme');else document.documentElement.setAttribute('data-theme',m);
   let meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.setAttribute('content',mixc(br,'#000000',.45));
 }
+let themeOpen=false; // ปลดล็อกชั่วคราวจนกว่าจะรีเฟรชแอป
+A.themeUnlock=async()=>{const code=(window.prompt('ใส่รหัสเปลี่ยนสีจากแอดมิน')||'').trim();if(!code)return;
+  try{if(!KC)throw new Error('ยังไม่ได้ตั้งค่า K_CENTRAL');const j=await(await fetch(KC,{method:'POST',body:JSON.stringify({action:'themeCode',code})})).json();
+    if(j.error)throw new Error(j.error);if(!j.valid)return toast('รหัสไม่ถูกต้อง');themeOpen=true;setLook()}catch(e){toast('ตรวจรหัสไม่ได้: '+e.message)}};
 function setLook(){const t=S.settings.theme||{};
+  const modeSeg=`<div class="sect"><h3>โหมดหน้าจอ</h3></div>
+    <div class="seg">${[['auto','ตามเครื่อง'],['light','สว่าง'],['dark','มืด']].map(([v,n])=>`<button class="${(t.mode||'auto')===v?'on':''}" data-a="themeMode" data-v="${v}">${n}</button>`).join('')}</div>`;
+  if(!themeOpen){$('#sbody').innerHTML=`<div class="form"><div class="note info">สีของแอปถูกล็อกไว้ ต้องการเปลี่ยนสีให้ขอรหัสจากแอดมิน</div>
+    <button class="opt" data-a="themeUnlock">ใส่รหัสเพื่อเปลี่ยนสี</button>${modeSeg}</div>`;return}
   $('#sbody').innerHTML=`<div class="form">
     <div class="sect" style="margin-top:0"><h3>ชุดสีสำเร็จรูป</h3></div>
     <div class="optgrid">${THEMES.map(([k,n,b,a])=>`<button class="opt ${t.preset===k?'on':''}" data-a="themePick" data-k="${k}" style="flex-direction:column;align-items:flex-start"><span style="display:flex;gap:6px"><i style="width:28px;height:28px;border-radius:8px;background:${b};display:block"></i><i style="width:28px;height:28px;border-radius:8px;background:${a};display:block"></i></span><b>${n}</b></button>`).join('')}</div>
@@ -1654,10 +1662,10 @@ function setLook(){const t=S.settings.theme||{};
     <div class="seg">${[['auto','ตามเครื่อง'],['light','สว่าง'],['dark','มืด']].map(([v,n])=>`<button class="${(t.mode||'auto')===v?'on':''}" data-a="themeMode" data-v="${v}">${n}</button>`).join('')}</div>
     <div class="note info">หน้า QR สั่งอาหารของลูกค้าจะใช้สีหลักเดียวกันนี้ (หลังส่งเมนูขึ้น Sheet)</div>
   </div>`;
-  const on=(id,k)=>$(id).addEventListener('input',e=>{S.settings.theme={...(S.settings.theme||{}),[k]:e.target.value,preset:'custom'};applyTheme();save()});
+  const on=(id,k)=>$(id).addEventListener('input',e=>{S.settings.theme={...(S.settings.theme||{}),[k]:e.target.value,preset:'custom',unlocked:true};applyTheme();save()});
   on('#th_b','brand');on('#th_a','accent');
 }
-A.themePick=el=>{const th=THEMES.find(x=>x[0]===el.dataset.k);S.settings.theme={...(S.settings.theme||{}),preset:th[0],brand:th[2],accent:th[3]};applyTheme();saveNow();setLook()};
+A.themePick=el=>{if(!themeOpen)return;const th=THEMES.find(x=>x[0]===el.dataset.k);S.settings.theme={...(S.settings.theme||{}),preset:th[0],brand:th[2],accent:th[3],unlocked:true};applyTheme();saveNow();setLook()};
 A.themeMode=el=>{S.settings.theme={...(S.settings.theme||{}),mode:el.dataset.v};applyTheme();saveNow();setLook()};
 
 /* ================= v3: sound ================= */
