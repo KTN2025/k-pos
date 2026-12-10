@@ -58,7 +58,7 @@ nav.bar .bd{position:absolute;top:0;right:24%;background:var(--accent);color:#23
 .cbtn{height:38px;border-radius:10px;padding:0 12px;font-weight:600;font-size:14px;background:var(--sunk);white-space:nowrap}
 .kv{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.kv div{background:var(--sunk);border-radius:10px;padding:8px 10px}.kv small{display:block;font-size:12px;color:var(--muted)}.kv b{font-size:15px}
 .seen{display:flex;align-items:center;gap:8px;font-size:13px}.dot{width:9px;height:9px;border-radius:50%;flex:none;background:#9AA8A1}.dot.g{background:#1D9E75}.dot.a{background:var(--accent)}
-.lk{display:flex;gap:6px;align-items:center}.lk span.u{flex:1;min-width:0;background:var(--sunk);border-radius:10px;padding:8px 10px;font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lk{display:flex;gap:6px;align-items:center}.lk span.u b.lt{display:block;font-size:15px;color:var(--ink,#1b1b1b);margin-bottom:2px}.lk span.u i{display:block;font-style:normal;font-size:11px;overflow:hidden;text-overflow:ellipsis}.lk span.u{flex:1;min-width:0;background:var(--sunk);border-radius:10px;padding:8px 10px;font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .qrw{display:flex;gap:12px;align-items:center}.qrw img{width:96px;height:96px;border-radius:8px;border:1px solid var(--line);background:#fff;padding:4px}
 .row{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid var(--line);font-size:14px}.row:last-child{border:0}.row small{display:block;color:var(--muted);font-size:12px}
 .sheet .in,.card{grid-template-columns:minmax(0,1fr)}
@@ -110,9 +110,9 @@ function shopHead(s){const L=links(s.code),left=Math.ceil((s.expiry-D.now)/DAY),
     <a class="btn p" style="display:flex;align-items:center;justify-content:center;text-decoration:none" href="./?support=${s.code}&tk=${encodeURIComponent(T)}" target="_blank" rel="noopener">เข้าช่วยเหลือร้าน (เมนู · PIN · ขาย)</a></div>
   <div class="card"><p class="h3">ส่งให้ลูกค้า</p>
     <div class="qrw"><img id="shopQr" alt="QR เปิด K-POS ของร้านนี้" src="${qrPng(L.open)}"><div style="display:grid;gap:6px;flex:1;min-width:0"><span class="lbl">QR เปิด K-POS ของร้านนี้</span><a class="cbtn" style="text-align:center;line-height:38px;text-decoration:none;color:inherit" id="qrDl" download="QR-${esc(s.code)}.png" href="${qrPng(L.open)}">บันทึกรูป QR</a></div></div>
-    <div class="lk"><span class="u">${esc(L.open)}</span><button class="cbtn" data-copy="${esc(L.open)}" data-msg="คัดลอกลิงก์เปิดแอปแล้ว">คัดลอก</button></div>
-    <div class="lk"><span class="u">${esc(L.renew)}</span><button class="cbtn" data-copy="${esc(L.renew)}" data-msg="คัดลอกลิงก์ต่ออายุแล้ว">คัดลอก</button></div>
-    <div class="lk"><span class="u">${esc(L.guide)}</span><button class="cbtn" data-copy="${esc(L.guide)}" data-msg="คัดลอกลิงก์คู่มือแล้ว">คัดลอก</button></div>
+    <div class="lk"><span class="u"><b class="lt">📱 เปิดแอป</b><i>${esc(L.open)}</i></span><button class="cbtn" data-copy="${esc(L.open)}" data-msg="คัดลอกลิงก์เปิดแอปแล้ว">คัดลอก</button></div>
+    <div class="lk"><span class="u"><b class="lt">🔄 ต่ออายุ</b><i>${esc(L.renew)}</i></span><button class="cbtn" data-copy="${esc(L.renew)}" data-msg="คัดลอกลิงก์ต่ออายุแล้ว">คัดลอก</button></div>
+    <div class="lk"><span class="u"><b class="lt">📖 คู่มือ</b><i>${esc(L.guide)}</i></span><button class="cbtn" data-copy="${esc(L.guide)}" data-msg="คัดลอกลิงก์คู่มือแล้ว">คัดลอก</button></div>
     <p class="lbl" style="margin:2px 0 0">ข้อความพร้อมส่ง (กดแล้วเปิดแชร์ หรือคัดลอกไปวางใน LINE)</p>
     <div class="btns"><button class="btn" data-msgk="welcome">ต้อนรับ + คู่มือ</button><button class="btn" data-msgk="remind">เตือนใกล้หมด</button></div>
     <button class="btn p" data-msgk="receipt">ส่งใบเสร็จค่าระบบ</button></div>

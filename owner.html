@@ -6,7 +6,9 @@
 <meta name="theme-color" content="#14332b">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="K-POS เจ้าของ">
-<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest-owner.json">
+<link rel="apple-touch-icon" href="owner-180.png">
+<link rel="icon" href="owner-192.png">
 <title>K-POS · เจ้าของร้าน</title>
 <style>
 :root{--bg:#f4f1ec;--card:#fff;--ink:#1b1b1b;--muted:#7a756d;--brand:#14332b;--ok:#2e9f5a;--warn:#e8883a;--line:#e5e0d8}
@@ -46,7 +48,10 @@ var SRV=window.K_POS_SERVER||'';
 var q=new URLSearchParams(location.search);
 var LS={get:function(k){try{return localStorage.getItem(k)}catch(e){return null}},set:function(k,v){try{localStorage.setItem(k,v)}catch(e){}},del:function(k){try{localStorage.removeItem(k)}catch(e){}}};
 var shop=(q.get('shop')||LS.get('kpos-owner-shop')||'').toUpperCase();
-var CFG=null,tab='sum',days=1,SUM=null,TB={},tbAt=0,timer=null,authed=LS.get('kpos-owner-ok')==='1'&&!!shop;
+var CFG=null,tab='sum',days=1,SUM=null,TB={},tbAt=0,timer=null,authed=false,AUTH=null,DAYS=120;
+function loadAuth(){try{var a=JSON.parse(LS.get('kpos-owner-auth')||'null');if(a&&a.h&&a.exp>Date.now()&&(!shop||a.shop===shop)){shop=shop||a.shop;return a}}catch(e){}return null}
+async function sha(t){try{var b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return Array.from(new Uint8Array(b)).map(function(x){return ('0'+x.toString(16)).slice(-2)}).join('')}catch(e){var h=5381;for(var i=0;i<t.length;i++)h=((h<<5)+h+t.charCodeAt(i))|0;return 'x'+h}}
+function saveAuth(){if(AUTH){AUTH.exp=Date.now()+DAYS*864e5;LS.set('kpos-owner-auth',JSON.stringify(AUTH))}}
 async function get(p){
   var u=SRV+(SRV.indexOf('?')>=0?'&':'?')+new URLSearchParams(Object.assign({shop:shop},p));
   var r=await fetch(u),j=await r.json();if(j.error)throw new Error(j.error);return j}
@@ -54,6 +59,7 @@ function loginView(msg){
   $('#app').innerHTML='<div class="login"><h2 style="margin:0">K-POS เจ้าของร้าน</h2><p class="muted">ดูยอดขายและสถานะโต๊ะ</p>'+
   '<input id="sc" placeholder="รหัสร้าน" value="'+esc(shop)+'" style="font-size:20px;letter-spacing:2px;text-transform:uppercase">'+
   '<input id="pin" type="password" inputmode="numeric" placeholder="PIN เจ้าของ">'+
+  '<label style="display:flex;gap:8px;align-items:center;margin:10px 0;font-size:15px"><input type="checkbox" id="rem" checked style="width:20px;height:20px"> จำเครื่องนี้ 120 วัน (ไม่ต้องใส่ PIN อีก)</label>'+
   (msg?'<div class="err">'+esc(msg)+'</div>':'')+'<button id="go">เข้าสู่ระบบ</button></div>';
   $('#go').onclick=login;$('#pin').onkeydown=function(e){if(e.key==='Enter')login()}}
 async function login(){
@@ -63,9 +69,11 @@ async function login(){
   try{var j=await get({action:'getConfig'});if(!j.config)throw new Error('ไม่พบข้อมูลร้านนี้');
     var o=(j.config.users||[]).filter(function(u){return u.role==='owner'&&String(u.pin)===pin})[0];
     if(!o){loginView('PIN ไม่ถูกต้อง หรือไม่ใช่เจ้าของร้าน');return}
-    CFG=j.config;LS.set('kpos-owner-shop',shop);LS.set('kpos-owner-ok','1');authed=true;start()}
+    CFG=j.config;LS.set('kpos-owner-shop',shop);
+    if($('#rem').checked){AUTH={shop:shop,h:await sha(shop+':'+pin)};saveAuth()}else{AUTH=null;LS.del('kpos-owner-auth')}
+    authed=true;start()}
   catch(e){loginView('เข้าไม่ได้: '+e.message)}}
-function logout(){LS.del('kpos-owner-ok');authed=false;clearInterval(timer);loginView('')}
+function logout(){LS.del('kpos-owner-auth');LS.del('kpos-owner-ok');AUTH=null;authed=false;clearInterval(timer);loginView('')}
 function shell(){
   var nm=(CFG&&CFG.settings&&CFG.settings.shopName)||shop;
   $('#app').innerHTML='<header><h1>'+esc(nm)+'</h1><small id="upd">กำลังโหลด…</small> <small style="float:right;cursor:pointer" id="out">ออก</small>'+
@@ -124,9 +132,12 @@ function tableModal(id){
 async function start(){
   shell();paint();
   if(!CFG){try{var j=await get({action:'getConfig'});CFG=j.config}catch(e){}}
+  if(AUTH&&CFG&&CFG.users){var okAny=false;for(var u of CFG.users){if(u.role==='owner'&&await sha(shop+':'+String(u.pin))===AUTH.h){okAny=true;break}}
+    if(!okAny){LS.del('kpos-owner-auth');AUTH=null;authed=false;clearInterval(timer);loginView('PIN เปลี่ยนแล้ว กรุณาเข้าสู่ระบบใหม่');return}
+    saveAuth()}
   shell();paint();loadSum();loadTables();
   clearInterval(timer);timer=setInterval(function(){if(document.hidden)return;if(tab==='tbl')loadTables();else loadSum()},30000)}
-if(authed)start();else loginView('');
+AUTH=loadAuth();if(AUTH){authed=true;start()}else loginView('');
 if('serviceWorker' in navigator&&location.protocol==='https:'){}
 })();
 </script>
