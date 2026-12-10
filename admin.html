@@ -85,14 +85,14 @@ async function post(b){const r=await fetch(API,{method:'POST',headers:{'Content-
   if(j.error==='LOGIN'){T='';try{localStorage.removeItem('kc-token')}catch(e){}login();throw new Error('กรุณาเข้าสู่ระบบ')}if(j.error)throw new Error(j.error);return j}
 const ST={trial:'ทดลอง',active:'ใช้งาน',grace:'เลยกำหนด',expired:'หมดอายุ',suspended:'ระงับ'};
 const BASE=new URL('./',location.href).href;
-const links=c=>({open:BASE+'?shop='+encodeURIComponent(c),renew:BASE+'start.html?renew=1&code='+encodeURIComponent(c),guide:BASE+'guide.html'});
+const links=c=>({open:BASE+'?shop='+encodeURIComponent(c),renew:BASE+'start.html?renew=1&code='+encodeURIComponent(c),guide:BASE+'guide.html',owner:BASE+'owner.html?shop='+encodeURIComponent(c)});
 const dtt=ms=>ms?dt(ms)+' '+new Date(ms).toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'}):'—';
 async function copyText(t,msg){try{await navigator.clipboard.writeText(t)}catch(e){const a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;opacity:0';document.body.appendChild(a);a.select();try{document.execCommand('copy')}catch(x){}a.remove()}toast(msg||'คัดลอกแล้ว')}
 function qrPng(text){try{const q=qrcode(0,'M');q.addData(text);q.make();const n=q.getModuleCount(),m=4,cell=10,sz=(n+m*2)*cell,c=document.createElement('canvas');c.width=c.height=sz;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,sz,sz);x.fillStyle='#000';
   for(let r=0;r<n;r++)for(let k=0;k<n;k++)if(q.isDark(r,k))x.fillRect((k+m)*cell,(r+m)*cell,cell,cell);return c.toDataURL('image/png')}catch(e){return ''}}
 function msgs(s){const L=links(s.code),line=(D.settings&&D.settings.line)||'';const left=Math.ceil((s.expiry-D.now)/DAY);const ex=dt(s.expiry);
   const lp=D.payments.filter(p=>p.code===s.code&&p.status==='ยืนยัน').sort((a,b)=>b.at-a.at)[0];
-  return {welcome:`ยินดีต้อนรับร้าน ${s.name}${s.branch?' ('+s.branch+')':''} สู่ K-POS\n\nรหัสร้าน: ${s.code}\nเปิดใช้งาน: ${L.open}\nคู่มือใช้งาน: ${L.guide}\nใช้ได้ถึง: ${ex}\n\nติดต่อทีมงาน KTN BUSINESS SOLUTION${line?': '+line:''}`,
+  return {welcome:`ยินดีต้อนรับร้าน ${s.name}${s.branch?' ('+s.branch+')':''} สู่ K-POS\n\nรหัสร้าน: ${s.code}\nเปิดใช้งาน: ${L.open}\nคู่มือใช้งาน: ${L.guide}\nแอปเจ้าของร้าน (ดูยอดขาย/โต๊ะ ใช้ PIN เจ้าของเข้า): ${L.owner}\nใช้ได้ถึง: ${ex}\n\nติดต่อทีมงาน KTN BUSINESS SOLUTION${line?': '+line:''}`,
     remind:`แจ้งเตือนจาก KTN BUSINESS SOLUTION\nร้าน ${s.name} (รหัส ${s.code}) ใช้งาน K-POS ได้ถึง ${ex}${left>=0?' (เหลือ '+left+' วัน)':' (เลยกำหนดมา '+(-left)+' วัน)'}\n\nต่ออายุได้ที่: ${L.renew}${line?'\nสอบถามเพิ่มเติม: '+line:''}`,
     receipt:lp?`ใบเสร็จรับเงินค่าระบบ K-POS\nKTN BUSINESS SOLUTION CO.,LTD\n\nร้าน: ${s.name}${s.branch?' ('+s.branch+')':''}\nรหัสร้าน: ${s.code}\nรายการ: ${lp.pkg}\nจำนวนเงิน: ${fmt(lp.price)} บาท\nวันที่ชำระ: ${dtt(lp.at)}\nใช้ได้ถึง: ${ex}\n\nขอบคุณที่ใช้บริการ`:''};}
 async function shareText(t){if(navigator.share){try{await navigator.share({text:t});return}catch(e){if(e&&e.name==='AbortError')return}}copyText(t,'คัดลอกข้อความแล้ว วางส่งใน LINE ได้เลย')}
@@ -113,6 +113,8 @@ function shopHead(s){const L=links(s.code),left=Math.ceil((s.expiry-D.now)/DAY),
     <div class="lk"><span class="u"><b class="lt">📱 เปิดแอป</b><i>${esc(L.open)}</i></span><button class="cbtn" data-copy="${esc(L.open)}" data-msg="คัดลอกลิงก์เปิดแอปแล้ว">คัดลอก</button></div>
     <div class="lk"><span class="u"><b class="lt">🔄 ต่ออายุ</b><i>${esc(L.renew)}</i></span><button class="cbtn" data-copy="${esc(L.renew)}" data-msg="คัดลอกลิงก์ต่ออายุแล้ว">คัดลอก</button></div>
     <div class="lk"><span class="u"><b class="lt">📖 คู่มือ</b><i>${esc(L.guide)}</i></span><button class="cbtn" data-copy="${esc(L.guide)}" data-msg="คัดลอกลิงก์คู่มือแล้ว">คัดลอก</button></div>
+    <div class="lk"><span class="u"><b class="lt">👑 แอปเจ้าของร้าน</b><i>${esc(L.owner)}</i></span><button class="cbtn" data-copy="${esc(L.owner)}" data-msg="คัดลอกลิงก์แอปเจ้าของแล้ว">คัดลอก</button></div>
+    <div class="qrw"><img id="ownQr" alt="QR แอปเจ้าของร้าน" src="${qrPng(L.owner)}"><div style="display:grid;gap:6px;flex:1;min-width:0"><span class="lbl">QR แอปเจ้าของร้าน (ดูยอดขาย/โต๊ะ)</span><a class="cbtn" style="text-align:center;line-height:38px;text-decoration:none;color:inherit" download="QR-OWNER-${esc(s.code)}.png" href="${qrPng(L.owner)}">บันทึกรูป QR</a></div></div>
     <p class="lbl" style="margin:2px 0 0">ข้อความพร้อมส่ง (กดแล้วเปิดแชร์ หรือคัดลอกไปวางใน LINE)</p>
     <div class="btns"><button class="btn" data-msgk="welcome">ต้อนรับ + คู่มือ</button><button class="btn" data-msgk="remind">เตือนใกล้หมด</button></div>
     <button class="btn p" data-msgk="receipt">ส่งใบเสร็จค่าระบบ</button></div>
