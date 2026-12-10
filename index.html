@@ -1259,7 +1259,7 @@ const A={
   holdOk(){const b=cur();b.note=$('#hn').value.trim();const ch=$('#hch');if(ch)b.channel=ch.value;S.cur=null;save();closeModal();renderSell();toast('พักบิลแล้ว เรียกคืนได้ที่ “บิลที่พักไว้”')},
   saveTable(){const b=cur();const sent=kset().on&&sendKitchen(b,true);S.cur=null;save();toast(sent?'ส่งครัวและบันทึกโต๊ะแล้ว':'บันทึกโต๊ะแล้ว');view='tables';render()},
   heldList(){const hs=Object.values(S.bills).filter(x=>!x.tableId&&x.id!==S.cur&&x.items.length);
-    modal(mh('บิลที่พักไว้')+`<div class="mb">${hs.length?`<div class="mlist">${hs.map(b=>`<button class="mrow" style="grid-template-columns:minmax(0,1fr) auto" data-a="resume" data-id="${b.id}"><span class="mi"><b>${TYPE_TH[b.type]} · ${esc(b.note||b.channel||'')}</b><small>${b.items.length} รายการ · พักไว้ตั้งแต่ ${tstr(b.openedAt)}</small></span><span class="mp"><b class="num">฿${fmt(calc(b).total)}</b></span></button>`).join('')}</div>`:'<p class="lbl">ไม่มีบิลที่พักไว้</p>'}</div>`)},
+    modal(mh('บิลที่พักไว้')+`<div class="mb">${hs.length?`<div class="mlist">${hs.map(b=>`<button class="mrow" style="grid-template-columns:minmax(0,1fr) auto" data-a="resume" data-id="${b.id}"><span class="mi"><b>${b.queue?`กลับบ้าน <span style="font-size:1.25em">คิว ${b.queue}</span> · `:TYPE_TH[b.type]+' · '}${esc(b.note||b.channel||'')}</b><small>${b.items.length} รายการ · พักไว้ตั้งแต่ ${tstr(b.openedAt)}</small></span><span class="mp"><b class="num">฿${fmt(calc(b).total)}</b></span></button>`).join('')}</div>`:'<p class="lbl">ไม่มีบิลที่พักไว้</p>'}</div>`)},
   billMenu(){const b=cur();
     modal(mh('จัดการบิล')+`<div class="mb"><div class="mlist">
       ${b.type==='dine'?'<button class="btn" data-a="moveTable">ย้าย/รวมโต๊ะ</button>':''}
