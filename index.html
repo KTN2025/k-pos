@@ -63,6 +63,7 @@ h1,h2,h3{font-family:var(--f-display);margin:0;text-wrap:balance;line-height:1.2
 .nav.on::before{content:"";position:absolute;left:-8px;top:12px;bottom:12px;width:4px;border-radius:0 4px 4px 0;background:var(--accent)}
 .nav .badge{position:absolute;top:4px;right:10px;background:var(--accent);color:var(--accent-ink);font-size:11px;font-weight:700;border-radius:9px;min-width:18px;height:18px;line-height:18px;text-align:center;padding:0 4px}
 .rail .spacer{flex:1}
+.rolechip{display:flex;flex-direction:column;align-items:center;gap:1px;font-size:10.5px;line-height:1.2;text-align:center;padding:5px 2px;border-radius:10px;color:#fff;margin:0 2px 6px;word-break:break-word}.rolechip b{font-size:11.5px}.rolechip.main{background:rgba(46,160,90,.85)}.rolechip.sub{background:rgba(255,255,255,.16)}.rolechip.clash{background:#c0392b}
 .sync{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;text-align:center;padding:8px 2px;border-radius:10px;color:rgba(255,255,255,.78)}
 .sync .dot{width:10px;height:10px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px rgba(79,194,138,.25)}
 .sync.off .dot{background:var(--accent);box-shadow:0 0 0 3px rgba(240,180,60,.25)}
@@ -376,6 +377,7 @@ table.data tr.void td{color:var(--muted);text-decoration:line-through}
     <button class="nav" data-a="go" data-v="reports"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>รายงาน</button>
     <button class="nav" data-a="go" data-v="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>ตั้งค่า</button>
     <div class="spacer"></div>
+    <button class="rolechip" id="roleChip" data-a="go" data-v="settings" title="บทบาทของเครื่องนี้"></button>
     <button class="userchip" id="userChip" data-a="userMenu" title="ผู้ใช้งาน"></button>
     <button class="navmini" data-a="refresh" title="รีเฟรช"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>รีเฟรช</button>
     <button class="sync" id="syncPill" data-a="syncNow" title="สถานะการซิงก์"><span class="dot"></span><span id="syncTxt">ออนไลน์</span></button>
@@ -576,7 +578,12 @@ function render(){
   updQrBadge();
   if(qrOn()&&!qrT)pollQr();
 }
-function updateSync(){
+function updateRole(){const el=$('#roleChip');if(!el)return;const dev=S.settings.device||'-';const m=!!S.settings.mainDevice;
+  const clash=m&&window._mainClash;
+  el.className='rolechip '+(clash?'clash':m?'main':'sub');
+  el.innerHTML=clash?'<b>⚠ เครื่องหลักซ้ำ</b><span>'+esc(window._mainClash)+' ก็เป็นเครื่องหลัก</span>':'<b>'+(m?'● เครื่องหลัก':'○ เครื่องรอง')+'</b><span>'+esc(dev)+'</span>';
+  el.title=m?'เครื่องนี้เป็นเครื่องหลัก: แก้เมนูแล้วส่งไปเครื่องอื่น':'เครื่องรอง: รับเมนูจาก'+(S.lastMain?'เครื่อง '+S.lastMain:'เครื่องหลัก')}
+function updateSync(){updateRole();
   const pend=S.orders.filter(o=>!o.synced&&!o.demo).length+S.shifts.filter(x=>!x.synced&&!x.demo).length+(S.kq||[]).length;
   const on=navigator.onLine;
   $('#syncPill').classList.toggle('off',!on);
@@ -1098,6 +1105,7 @@ function setLink(){
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn accent" data-a="pullCosts">ดึงต้นทุนล่าสุด</button></div>
     <p class="lbl" style="margin:0">${cc.at?'ดึงล่าสุด '+dstr(cc.at)+' '+tstr(cc.at)+' · '+cc.items.length+' สูตร':'ยังไม่เคยดึงต้นทุน'}</p>
     <div class="sect"><h3>ใช้หลายเครื่องร่วมกัน</h3></div>
+    <div class="note" style="margin-bottom:8px">เครื่องนี้: <b>${esc(S.settings.device||'-')}</b> · ตอนนี้เป็น <b>${S.settings.mainDevice?'เครื่องหลัก (แก้เมนูแล้วส่งไปเครื่องอื่น)':'เครื่องรอง (รับเมนูจาก'+(S.lastMain?'เครื่อง '+esc(S.lastMain):'เครื่องหลัก')+')'}</b></div>
     ${T('เครื่องนี้เป็นเครื่องหลัก','เปิดเพียงเครื่องเดียว · เครื่องหลักส่งเมนู โต๊ะ ราคา ของหมด ขึ้น Sheet และเครื่องอื่นจะดึงไปใช้อัตโนมัติทุก 1 นาที','settings.mainDevice',st.mainDevice,true)}
     <p class="lbl" style="margin:0">กดเองได้ที่ปุ่มด้านล่าง · รูปเมนูดึงจาก K-Food cost ในแต่ละเครื่อง · ผู้ใช้และ PIN ส่งตามไปด้วย</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-a="pushCfg">ส่งการตั้งค่าขึ้น Sheet</button><button class="btn" data-a="pullCfg">ดึงการตั้งค่าจาก Sheet</button></div>
@@ -1806,7 +1814,7 @@ A.qrPrint=()=>printHTML((window._qrCards||[]).map(c=>`<div class="receipt" style
 function cfgPayload(){const c=JSON.parse(JSON.stringify({users:S.users.filter(u=>u.id!=='__ktn'),settings:S.settings,pay:S.pay,cats:S.cats,menu:S.menu,zones:S.zones,tables:S.tables,decos:S.decos}));c.menu.forEach(m=>{m.img='';delete m.imgSrc});c.settings.qrImage='';delete c.settings.cover;delete c.settings.logo;delete c.settings.device;if(c.settings.qr&&c.settings.qr.pay===false)c.settings.promptpay='';return c}
 function strHash(s){let h=5381;for(let i=0;i<s.length;i++)h=(h*33+s.charCodeAt(i))|0;return String(h)}
 let cfgVer='',cfgWarned=false;
-function applyCfg(c,ver){const imgs={},src={};S.menu.forEach(m=>{imgs[m.id]=m.img;src[m.id]=m.imgSrc});
+function applyCfg(c,ver){if(c&&c.meta&&c.meta.device&&!c.meta.support)S.lastMain=c.meta.device;const imgs={},src={};S.menu.forEach(m=>{imgs[m.id]=m.img;src[m.id]=m.imgSrc});
   const st=S.settings;const keep={device:st.device,qrImage:st.qrImage,cover:st.cover||'',logo:st.logo||'',gasUrl:st.gasUrl,mainDevice:st.mainDevice,uiScale:st.uiScale,paper:st.paper,kitchen:st.kitchen,lockMin:st.lockMin,publicUrl:st.publicUrl,kfcImg:st.kfcImg};
   Object.assign(S,{pay:c.pay,cats:c.cats,menu:c.menu.map(m=>({...m,img:imgs[m.id]||'',imgSrc:src[m.id]})),zones:c.zones,tables:c.tables,decos:c.decos||[]});
   if(Array.isArray(S.pay)&&!S.pay.some(p=>p.type==='credit'))S.pay.push({id:'credit',name:'ติดไว้ก่อน',type:'credit',on:true});
@@ -1819,7 +1827,7 @@ async function autoPullCfg(){if(!srv()||!navigator.onLine)return;
     const from=(j.config.meta||{}).device;
     if(SUP&&from&&from!==S.settings.device){applyCfg(j.config,j.ver);if(!S.users.some(u=>u.id==='__ktn'))S.users.unshift(supUser());toast('ร้านเพิ่งแก้การตั้งค่า ดึงมาให้แล้ว');return}
     if(S.settings.mainDevice&&!SUP&&from&&from!==S.settings.device&&(j.config.meta||{}).support){applyCfg(j.config,j.ver);toast('KTN อัปเดตการตั้งค่าร้านให้แล้ว');return}
-    if(S.settings.mainDevice){if(from&&from!==S.settings.device&&!cfgWarned){cfgWarned=true;toast('เครื่อง '+from+' ก็ตั้งเป็นเครื่องหลักอยู่ ให้ปิด "เครื่องหลัก" เหลือเครื่องเดียว')}S.cfgVer=j.ver;return}
+    if(S.settings.mainDevice){if(from&&from!==S.settings.device){window._mainClash=from;updateRole()}else{window._mainClash=null;updateRole()}if(from&&from!==S.settings.device&&!cfgWarned){cfgWarned=true;toast('เครื่อง '+from+' ก็ตั้งเป็นเครื่องหลักอยู่ ให้ปิด "เครื่องหลัก" เหลือเครื่องเดียว')}S.cfgVer=j.ver;return}
     applyCfg(j.config,j.ver);toast('อัปเดตเมนูจากเครื่องหลักแล้ว')}catch(e){}}
 async function autoPushCfg(){if(!S.settings.mainDevice||!srv()||!navigator.onLine)return;const c=cfgPayload();const h=strHash(JSON.stringify(c));if(h===S.cfgHash)return;
   try{c.meta={device:S.settings.device,at:Date.now(),support:!!SUP};await api('POST',null,{action:'saveConfig',config:c});S.cfgHash=h;S.cfgVer='';saveNow()}catch(e){}}
