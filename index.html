@@ -1679,11 +1679,13 @@ function sendKitchen(b,silent){
   flushKitchen();
   return true;
 }
-function kitchenHTML(t,title){const F="font-family:KSarabun,'TH Sarabun New',Sarabun,sans-serif";const d=new Date(t.at||Date.now()),p2=n=>String(n).padStart(2,'0');const dt=`${p2(d.getDate())}/${p2(d.getMonth()+1)}/${d.getFullYear()} ${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`;const HR='<div style="border-top:1px dashed #000;margin:6px 0"></div>';
-  return `<div class="receipt" style="${F};font-weight:400;font-size:15px;line-height:1.25"><div style="font-size:15px">พนักงาน : ${esc(t.by||'')}</div><div style="font-size:15px">เวลาพิมพ์ออเดอร์: ${dt}</div>${HR}
-  <div style="text-align:center;font-size:17px;font-weight:700">${title||'ใบสั่งครัว'}</div><div style="text-align:center;font-size:21px;font-weight:700">${esc(t.label)}</div>${HR}
-  ${t.items.map(i=>`<div style="display:flex;gap:10px;font-size:21px;margin:3px 0"><span style="min-width:26px">${i.qty}</span><span style="flex:1">${esc(i.name)}</span></div>${i.opts.length||i.note?`<div style="padding-left:36px;font-size:17px">${[...i.opts,i.note].filter(Boolean).map(x=>'• '+esc(x)).join('<br>')}</div>`:''}`).join('')}
-  ${HR}<div style="text-align:center;font-size:11px">K-POS · ${esc(t.device)}</div><div style="text-align:center;font-size:10px">ระบบโดย KTN BUSINESS SOLUTION CO.,LTD</div></div>`}
+function tktCfg(){try{return JSON.parse(localStorage.getItem('kpos-tkt')||'{}')}catch(e){return{}}}
+const TKT_SIZES=[['s','เล็ก',.85],['m','พอดี',1],['l','ใหญ่',1.3],['xl','ใหญ่มาก',1.6]];
+function kitchenHTML(t,title){const tc=tktCfg(),kk=(TKT_SIZES.find(x=>x[0]===tc.size)||TKT_SIZES[1])[2],f=n=>Math.round(n*kk),IB=tc.bold?700:400;const F="font-family:KSarabun,'TH Sarabun New',Sarabun,sans-serif";const d=new Date(t.at||Date.now()),p2=n=>String(n).padStart(2,'0');const dt=`${p2(d.getDate())}/${p2(d.getMonth()+1)}/${d.getFullYear()} ${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`;const HR='<div style="border-top:1px dashed #000;margin:6px 0"></div>';
+  return `<div class="receipt" style="${F};font-weight:400;font-size:${f(15)}px;line-height:1.25"><div style="font-size:${f(15)}px">พนักงาน : ${esc(t.by||'')}</div><div style="font-size:${f(15)}px">เวลาพิมพ์ออเดอร์: ${dt}</div>${HR}
+  <div style="text-align:center;font-size:${f(17)}px;font-weight:700">${title||'ใบสั่งครัว'}</div><div style="text-align:center;font-size:${f(21)}px;font-weight:700">${esc(t.label)}</div>${HR}
+  ${t.items.map(i=>`<div style="display:flex;gap:10px;font-size:${f(21)}px;margin:3px 0"><span style="min-width:26px">${i.qty}</span><span style="flex:1;font-weight:${IB}">${esc(i.name)}</span></div>${i.opts.length||i.note?`<div style="padding-left:36px;font-size:${f(17)}px">${[...i.opts,i.note].filter(Boolean).map(x=>'• '+esc(x)).join('<br>')}</div>`:''}`).join('')}
+  ${HR}<div style="text-align:center;font-size:${f(11)}px">K-POS · ${esc(t.device)}</div><div style="text-align:center;font-size:${f(10)}px">ระบบโดย KTN BUSINESS SOLUTION CO.,LTD</div></div>`}
 async function flushKitchen(){if(!S.kq||!S.kq.length||!srv()||!navigator.onLine)return;
   try{const j=await api('POST',null,{action:'kitchen',tickets:S.kq.slice(0,20)});const ok=new Set(j.saved||[]);S.kq=S.kq.filter(t=>!ok.has(t.id));saveNow()}catch(e){}}
 let kdsVer='',kdsT=null,kdsData=[],kdsSeen=new Set();
@@ -1751,6 +1753,7 @@ A.qrInbox=()=>{const calls=qrCalls.map(c=>{const b=Object.values(S.bills).find(x
   modal(mh('ลูกค้า QR',`${qrPending()?'<button class="btn sm" data-a="qrMute">ปิดเสียง 1 นาที</button>':''}<button class="btn sm" data-a="qrRefresh">โหลดใหม่</button>`)+`<div class="mb" id="qrBox">${calls?`<div class="mlist" style="margin-bottom:12px">${calls}</div>`:''}${qrInbox.length?`<div class="mlist">${qrInbox.map(o=>`<div class="panel" style="display:grid;gap:8px"><div style="display:flex;justify-content:space-between;gap:8px"><b style="font-size:18px">${esc(o.tableName||'กลับบ้าน')}${o.member?' <span class="pill ok">สมาชิก '+esc(o.member.slice(-4))+'</span>':''}${!o.tableId&&o.pay==='qr'?' <span class="pill ok">จ่าย QR พร้อมเพย์</span>':!o.tableId&&o.pay==='cash'?' <span class="pill">จ่ายเงินสด · เก็บที่เคาน์เตอร์</span>':''}</b><span class="lbl">${tstr(o.at)}</span></div>
     ${o.items.map(i=>`<div class="rr" style="display:flex;justify-content:space-between"><span>${i.qty} × ${esc(i.name)}${i.opts&&i.opts.length?' <small class="lbl">('+esc(i.opts.map(x=>x.name).join(', '))+')</small>':''}${i.note?' <small class="lbl">“'+esc(i.note)+'”</small>':''}</span></div>`).join('')}
     ${o.note?`<div class="note">${esc(o.note)}</div>`:''}<div style="display:flex;gap:8px;justify-content:flex-end;align-items:center"><b class="num" style="margin-right:auto">฿${fmt(o.total)}</b><button class="btn danger" data-a="qrReject" data-id="${o.id}">ปฏิเสธ</button><button class="btn primary" data-a="qrAccept" data-id="${o.id}">รับออเดอร์</button></div></div>`).join('')}</div>`:(calls?'':'<p class="lbl">ไม่มีรายการใหม่</p>')}</div>`,'wide')};
+A.tktTest=()=>{printHTML(kitchenHTML({at:Date.now(),by:'ทดสอบ',label:'กลับบ้าน #5',items:[{qty:1,name:'ก๋วยจับไก่ตุ๋น',opts:['เส้นก๋วยจั๊บ x1','ไม่ใส่ผัก'],note:''},{qty:2,name:'ชาไทยเย็น',opts:[],note:''}],device:S.settings.device||'-'}))};
 A.qrRefresh=()=>{qrVer='';pollQr().then(A.qrInbox)};
 A.qrAccept=el=>{const o=qrInbox.find(x=>x.id===el.dataset.id);if(o)return acceptQr(o,false)};
 async function acceptQr(o,auto){if(!auto&&shiftGate()){A.shiftOpen();return}
@@ -1912,6 +1915,10 @@ function setFeatures(){const k=kset(),q=S.settings.qr||{};
     ${T('ส่งขึ้นจอครัว (KDS)','จอ/แท็บเล็ตในครัวเปิดเมนู “ครัว” ดูออเดอร์ (ต้องออนไลน์)','settings.kitchen.kds',k.kds,true)}
     ${T('บิลกลับบ้าน/เดลิเวอรี ส่งครัวอัตโนมัติตอนชำระเงิน','','settings.kitchen.onPay',k.onPay)}
     ${T('ออเดอร์ QR: รับเข้าบิลและส่งครัวอัตโนมัติ','ลูกค้าสั่งปุ๊บ ใบสั่งครัวออกทันที ไม่ต้องกดรับ (ต้องเปิดแอปและล็อกอินค้างไว้)','settings.kitchen.qrAuto',k.qrAuto)}
+    <div class="sect"><h3>หน้าตาใบสั่งครัว/บาร์ (เครื่องนี้)</h3></div>
+    <div class="field"><label for="tkt_size">ขนาดตัวอักษรใบสั่ง</label><select id="tkt_size">${TKT_SIZES.map(x=>`<option value="${x[0]}" ${((tktCfg().size||'m')===x[0])?'selected':''}>${x[1]}</option>`).join('')}</select></div>
+    <label class="toggle" style="cursor:pointer"><span class="tt"><b>ชื่อรายการเป็นตัวหนา</b><small>เหมาะกับผู้สูงอายุหรือแสงน้อย</small></span><input type="checkbox" id="tkt_bold" ${tktCfg().bold?'checked':''}></label>
+    <div><button class="btn" data-a="tktTest">พิมพ์ใบตัวอย่าง</button></div>
     <div class="sect"><h3>QR สั่งอาหารที่โต๊ะ</h3></div>
     ${T('เปิดรับออเดอร์จากลูกค้าผ่าน QR','ลูกค้าสแกน QR ที่โต๊ะ สั่งเอง แล้ว POS มีเสียงเตือน (ต้องออนไลน์)','settings.qr.on',q.on,true)}
     ${T('ให้ลูกค้าจ่ายเองจากหน้าสั่งอาหาร','ลูกค้าเห็นบิล สแกนพร้อมเพย์ แนบสลิป แล้วกดแจ้งชำระ (ต้องกด "ส่งเมนูขึ้นตอนนี้" หลังเปลี่ยน)','settings.qr.pay',q.pay!==false)}
@@ -1922,7 +1929,8 @@ function setFeatures(){const k=kset(),q=S.settings.qr||{};
     ${F('Telegram Chat ID ของร้าน','settings.tgChat',S.settings.tgChat||'',{ph:'เช่น 123456789',hint:'แจ้ง ปิดกะ เงินขาด ออเดอร์ QR เรียกพนักงาน ของใกล้หมด สรุปยอดรายวัน · วิธีหา: เปิด Telegram กด Start ที่บอทแจ้งเตือน K-POS แล้วทัก @userinfobot เพื่อดูเลข ID ของคุณ'})}
     <p class="lbl" style="margin:0">ต้องเปิด “เครื่องหลัก” ไว้ เพื่อส่งค่านี้ขึ้นเซิร์ฟเวอร์</p>`:'<div class="note">แจ้งเตือนเข้า LINE / Telegram (ปิดกะ, เงินขาด, ออเดอร์ QR, ของใกล้หมด, สรุปยอดรายวัน) ตั้งค่าใน Code.gs ฝั่ง Google — ดูคู่มือ</div>'}
   </div>`;
-  bindInputs($('#sbody'))}
+  bindInputs($('#sbody'));
+  {const sv=()=>{try{localStorage.setItem('kpos-tkt',JSON.stringify({size:$('#tkt_size').value,bold:$('#tkt_bold').checked}))}catch(e){}};$('#tkt_size').onchange=sv;$('#tkt_bold').onchange=sv}}
 A.pushNow=async()=>{S.cfgHash='';const m=S.settings.mainDevice;S.settings.mainDevice=true;await autoPushCfg();S.settings.mainDevice=m;toast(S.cfgHash?'ส่งเมนูขึ้น Sheet แล้ว':'ส่งไม่สำเร็จ ตรวจการเชื่อมต่อ')};
 
 /* events */
