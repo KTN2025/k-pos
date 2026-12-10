@@ -1679,10 +1679,11 @@ function sendKitchen(b,silent){
   flushKitchen();
   return true;
 }
-function kitchenHTML(t,title){const F="font-family:KSarabun,'TH Sarabun New',Sarabun,sans-serif;font-weight:700";return `<div class="receipt" style="${F};font-size:20px;line-height:1.2"><div class="c big" style="${F};font-size:30px">${title||'ใบสั่งครัว'}</div><div class="c big" style="${F};font-size:34px">${esc(t.label)}</div>
-  <div class="rr" style="${F};font-size:18px"><span>${tstr(t.at)}</span><span>${esc(t.by||'')}</span></div><hr>
-  ${t.items.map(i=>`<div style="${F};font-size:30px;margin:4px 0">${i.qty} x ${esc(i.name)}</div>${i.opts.length||i.note?`<div style="${F};padding-left:16px;font-size:24px">${esc([...i.opts,i.note].filter(Boolean).join(', '))}</div>`:''}`).join('')}
-  <hr><div class="c" style="font-size:12px">K-POS · ${esc(t.device)}</div><div class="c" style="font-size:11px">ระบบโดย KTN BUSINESS SOLUTION CO.,LTD</div></div>`}
+function kitchenHTML(t,title){const F="font-family:KSarabun,'TH Sarabun New',Sarabun,sans-serif";const d=new Date(t.at||Date.now()),p2=n=>String(n).padStart(2,'0');const dt=`${p2(d.getDate())}/${p2(d.getMonth()+1)}/${d.getFullYear()} ${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`;const HR='<div style="border-top:1px dashed #000;margin:6px 0"></div>';
+  return `<div class="receipt" style="${F};font-weight:400;font-size:15px;line-height:1.25"><div style="font-size:15px">พนักงาน : ${esc(t.by||'')}</div><div style="font-size:15px">เวลาพิมพ์ออเดอร์: ${dt}</div>${HR}
+  <div style="text-align:center;font-size:17px;font-weight:700">${title||'ใบสั่งครัว'}</div><div style="text-align:center;font-size:21px;font-weight:700">${esc(t.label)}</div>${HR}
+  ${t.items.map(i=>`<div style="display:flex;gap:10px;font-size:21px;margin:3px 0"><span style="min-width:26px">${i.qty}</span><span style="flex:1">${esc(i.name)}</span></div>${i.opts.length||i.note?`<div style="padding-left:36px;font-size:17px">${[...i.opts,i.note].filter(Boolean).map(x=>'• '+esc(x)).join('<br>')}</div>`:''}`).join('')}
+  ${HR}<div style="text-align:center;font-size:11px">K-POS · ${esc(t.device)}</div><div style="text-align:center;font-size:10px">ระบบโดย KTN BUSINESS SOLUTION CO.,LTD</div></div>`}
 async function flushKitchen(){if(!S.kq||!S.kq.length||!srv()||!navigator.onLine)return;
   try{const j=await api('POST',null,{action:'kitchen',tickets:S.kq.slice(0,20)});const ok=new Set(j.saved||[]);S.kq=S.kq.filter(t=>!ok.has(t.id));saveNow()}catch(e){}}
 let kdsVer='',kdsT=null,kdsData=[],kdsSeen=new Set();
