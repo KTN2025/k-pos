@@ -1672,7 +1672,7 @@ function beep(times){try{actx=actx||new (window.AudioContext||window.webkitAudio
   for(let i=0;i<(times||2);i++){const o=actx.createOscillator(),g=actx.createGain();o.type=T.type;o.frequency.value=T.n[i%T.n.length];g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(pk,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+T.dec);o.connect(g);g.connect(actx.destination);o.start(t);o.stop(t+T.dec+.05);t+=T.len}}catch(e){}}
 /* ================= v3: KITCHEN ================= */
 function kset(){return S.settings.kitchen||{}}
-const STATIONS=[['kitchen','ครัว'],['bar','บาร์น้ำ'],['both','ทั้งครัวและบาร์'],['none','ไม่พิมพ์']];
+const STATIONS=[['kitchen','ครัว'],['bar','บาร์น้ำ'],['st3','จุดที่ 3 (ครัว 2)'],['both','ทั้งครัวและบาร์'],['none','ไม่พิมพ์']];
 function stationOf(mid){const m=S.menu.find(x=>x.id===mid);if(!m)return 'kitchen';const c=S.cats.find(x=>x.id===m.cat);return m.station||(c&&c.station)||'kitchen'}
 function stationSel(cls,val,blank,extra){return `<select class="${cls}" ${extra||''} style="height:32px;border:1px solid var(--line);border-radius:8px;padding:0 6px;background:transparent" aria-label="ออกใบสั่งที่"><option value="">${blank}</option>${STATIONS.map(x=>`<option value="${x[0]}" ${x[0]===val?'selected':''}>${x[1]}</option>`).join('')}</select>`}
 function unsent(b){return b.items.filter(l=>l.qty>(l.sent||0)).map(l=>({mid:l.mid,name:l.name,qty:l.qty-(l.sent||0),opts:(l.opts||[]).map(o=>o.name),note:l.note||''}))}
@@ -1685,7 +1685,9 @@ function sendKitchen(b,silent){
   saveNow();
   if(k.print){const kit=items.filter(i=>{const s=stationOf(i.mid);return s==='kitchen'||s==='both'}),bar=items.filter(i=>{const s=stationOf(i.mid);return s==='bar'||s==='both'});
     if(kit.length)printHTML(kitchenHTML({...tk,items:kit}));
-    if(bar.length)setTimeout(()=>printHTML(kitchenHTML({...tk,items:bar},'ใบสั่งบาร์น้ำ')),kit.length?1500:0)}
+    const s3=items.filter(i=>stationOf(i.mid)==='st3');
+    if(bar.length)setTimeout(()=>printHTML(kitchenHTML({...tk,items:bar},'ใบสั่งบาร์น้ำ')),kit.length?1500:0);
+    if(s3.length)setTimeout(()=>printHTML(kitchenHTML({...tk,items:s3},'ใบสั่งจุดที่ 3')),(kit.length?1500:0)+(bar.length?1500:0))}
   flushKitchen();
   return true;
 }
