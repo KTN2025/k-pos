@@ -1659,7 +1659,7 @@ function beep(times){try{actx=actx||new (window.AudioContext||window.webkitAudio
 /* ================= v3: KITCHEN ================= */
 function kset(){return S.settings.kitchen||{}}
 function unsent(b){return b.items.filter(l=>l.qty>(l.sent||0)).map(l=>({name:l.name,qty:l.qty-(l.sent||0),opts:(l.opts||[]).map(o=>o.name),note:l.note||''}))}
-function billLabel(b){if(b.tableId){const t=S.tables.find(x=>x.id===b.tableId);return 'โต๊ะ '+(t?t.name:'')}return TYPE_TH[b.type]+(b.note?' · '+b.note:'')}
+function billLabel(b){if(b.queue)return 'กลับบ้าน #'+b.queue;if(b.tableId){const t=S.tables.find(x=>x.id===b.tableId);return 'โต๊ะ '+(t?t.name:'')}return TYPE_TH[b.type]+(b.note?' · '+b.note:'')}
 function sendKitchen(b,silent){
   const k=kset();if(!k.on||!b)return false;const items=unsent(b);if(!items.length){if(!silent)toast('ไม่มีรายการใหม่ที่ต้องส่งครัว');return false}
   const u=me();const tk={id:S.settings.device+'-K'+uid(),device:S.settings.device,label:billLabel(b),type:b.type,items,at:Date.now(),by:u?u.name:''};
@@ -1740,12 +1740,12 @@ A.qrRefresh=()=>{qrVer='';pollQr().then(A.qrInbox)};
 A.qrAccept=el=>{const o=qrInbox.find(x=>x.id===el.dataset.id);if(o)return acceptQr(o,false)};
 async function acceptQr(o,auto){if(!auto&&shiftGate()){A.shiftOpen();return}
   let b=o.tableId?Object.values(S.bills).find(x=>x.tableId===o.tableId):null;
-  if(!b){b={id:uid(),type:o.tableId?'dine':'take',tableId:o.tableId||null,items:[],disc:null,channel:'QR โต๊ะ',openedAt:Date.now(),note:o.tableId?'':'QR '+tstr(o.at)};S.bills[b.id]=b}
+  if(!b){b={id:uid(),type:o.tableId?'dine':'take',tableId:o.tableId||null,items:[],disc:null,channel:'QR โต๊ะ',openedAt:Date.now(),note:o.tableId?'':'QR '+tstr(o.at)};if(!o.tableId){const d=new Date().toDateString();if(!S.qSeq||S.qSeq.d!==d)S.qSeq={d,n:0};b.queue=++S.qSeq.n}S.bills[b.id]=b}
   if(o.member&&mset().on){let mm=findMember(o.member);if(!mm){mm={phone:o.member,name:'',points:0,total:0,visits:0,updatedAt:0,synced:true};S.members.push(mm)}b.member=o.member}
   o.items.forEach(i=>{const m=S.menu.find(x=>x.id===i.mid);b.items.push({id:uid(),mid:i.mid,name:i.name,price:+i.price,cost:m?+m.cost||0:0,qty:i.qty,opts:(i.opts||[]).map(x=>({name:x.name,price:+x.price||0})),note:i.note||'',qr:true})});
   saveNow();qrInbox=qrInbox.filter(x=>x!==o);updQrBadge();
   if(kset().on&&kset().qrAuto)sendKitchen(b,true);
-  try{await api('POST',null,{action:'qrSet',id:o.id,status:'รับแล้ว',device:S.settings.device})}catch(e){toast('รับในเครื่องแล้ว แต่แจ้งกลับลูกค้าไม่สำเร็จ')}
+  try{await api('POST',null,{action:'qrSet',id:o.id,status:'รับแล้ว'+(b.queue&&!o.tableId?' #'+b.queue:''),device:S.settings.device})}catch(e){toast('รับในเครื่องแล้ว แต่แจ้งกลับลูกค้าไม่สำเร็จ')}
   if(!auto)A.qrInbox();toast((auto?'ออเดอร์ QR เข้าครัวอัตโนมัติ · ':'เพิ่มเข้าบิล ')+billLabel(b)+(auto?'':' แล้ว'));if(view==='tables')renderTables();if(view==='sell')renderSell()}
 A.qrReject=async el=>{const id=el.dataset.id;qrInbox=qrInbox.filter(x=>x.id!==id);updQrBadge();A.qrInbox();try{await api('POST',null,{action:'qrSet',id,status:'ปฏิเสธ',device:S.settings.device})}catch(e){}};
 function appBase(){
