@@ -630,17 +630,22 @@ function renderCats(){
     S.cats.map(c=>`<button class="chip ${curCat===c.id?'on':''}" data-a="cat" data-c="${c.id}">${esc(c.name)}</button>`).join('');
 }
 function shiftGate(){return S.settings.requireShift&&!S.shift}
+function gridMore(){const g=$('#grid');if(!g||!window._gList||window._gN>=window._gList.length)return;if(g.scrollTop+g.clientHeight<g.scrollHeight-400)return;const from=window._gN;window._gN=Math.min(window._gList.length,from+40);g.insertAdjacentHTML('beforeend',window._gList.slice(from,window._gN).map(window._gCard).join(''))}
+document.addEventListener('scroll',e=>{if(e.target&&e.target.id==='grid')gridMore()},true);
 function renderGrid(){
   if(shiftGate()){$('#grid').innerHTML=`<div class="gate"><h2>เปิดกะก่อนเริ่มขาย</h2><p>ใส่เงินทอนตั้งต้นในลิ้นชัก แล้วระบบจะเริ่มนับยอดของกะนี้</p><button class="btn primary" style="height:56px;font-size:17px;padding:0 28px" data-a="shiftOpen">เปิดกะ</button></div>`;return}
   const b=cur();const q=norm(searchQ);
   const counts={};if(b)b.items.forEach(l=>counts[l.mid]=(counts[l.mid]||0)+l.qty);
   const list=S.menu.filter(m=>m.on&&(curCat==='all'||m.cat===curCat)&&(!q||norm(m.name).includes(q)));
-  $('#grid').innerHTML=list.length?list.map(m=>`
+  const gk=curCat+'|'+searchQ;if(gk!==window._gk){window._gk=gk;window._gN=40}
+  const card=m=>`
     <button class="item ${m.out?'out':''}" data-a="addItem" data-id="${m.id}" style="--hue:${catHue(m.cat)}">
-      ${m.img?`<div class="ph pic"><img src="${m.img}" alt=""></div>`:`<div class="ph">${esc((S.cats.find(c=>c.id===m.cat)||{}).name||'')}</div>`}
+      ${m.img?`<div class="ph pic"><img src="${m.img}" alt="" decoding="async"></div>`:`<div class="ph">${esc((S.cats.find(c=>c.id===m.cat)||{}).name||'')}</div>`}
       <div class="meta"><span class="nm">${esc(m.name)}</span><span class="pr num">฿${fmt(m.price)}</span></div>
       ${counts[m.id]?`<span class="qty num">${counts[m.id]}</span>`:''}
-    </button>`).join(''):`<div class="empty">ไม่พบเมนู${searchQ?'ที่ตรงกับ “'+esc(searchQ)+'”':''} — เพิ่มเมนูได้ที่ ตั้งค่า › เมนู</div>`;
+    </button>`;
+  window._gList=list;window._gCard=card;
+  $('#grid').innerHTML=list.length?list.slice(0,window._gN).map(card).join(''):`<div class="empty">ไม่พบเมนู${searchQ?'ที่ตรงกับ “'+esc(searchQ)+'”':''} — เพิ่มเมนูได้ที่ ตั้งค่า › เมนู</div>`;
 }
 function ctxTitle(b){
   if(!b) return {t:TYPE_TH[sellType]||'กลับบ้าน',s:'เลือกเมนูเพื่อเริ่มบิลใหม่'};
