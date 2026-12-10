@@ -1652,8 +1652,10 @@ A.themeMode=el=>{S.settings.theme={...(S.settings.theme||{}),mode:el.dataset.v};
 
 /* ================= v3: sound ================= */
 let actx=null;
-function beep(times){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state==='suspended')actx.resume();let t=actx.currentTime;const notes=[988,784,1175];
-  for(let i=0;i<(times||2);i++){const o=actx.createOscillator(),g=actx.createGain();o.type='triangle';o.frequency.value=notes[i%3];g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.9,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+.45);o.connect(g);g.connect(actx.destination);o.start(t);o.stop(t+.5);t+=.5}}catch(e){}}
+function snd(){try{return Object.assign({vol:.9,tone:'chime',rep:true},JSON.parse(localStorage.getItem('kpos-sound')||'{}'))}catch(e){return {vol:.9,tone:'chime',rep:true}}}
+window.__kBeep=n=>beep(n);const TONES={chime:{n:[988,784,1175],type:'triangle',len:.5,dec:.45},bell:{n:[1318],type:'sine',len:.9,dec:.85},short:{n:[1000],type:'square',len:.2,dec:.12},soft:{n:[660,880],type:'sine',len:.6,dec:.55}};
+function beep(times){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state==='suspended')actx.resume();const c=snd(),T=TONES[c.tone]||TONES.chime,pk=Math.max(.02,Math.min(1,c.vol))*.9;let t=actx.currentTime;
+  for(let i=0;i<(times||2);i++){const o=actx.createOscillator(),g=actx.createGain();o.type=T.type;o.frequency.value=T.n[i%T.n.length];g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(pk,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+T.dec);o.connect(g);g.connect(actx.destination);o.start(t);o.stop(t+T.dec+.05);t+=T.len}}catch(e){}}
 /* ================= v3: KITCHEN ================= */
 function kset(){return S.settings.kitchen||{}}
 function unsent(b){return b.items.filter(l=>l.qty>(l.sent||0)).map(l=>({name:l.name,qty:l.qty-(l.sent||0),opts:(l.opts||[]).map(o=>o.name),note:l.note||''}))}
@@ -1698,9 +1700,9 @@ let qrVer='',qrInbox=[],qrCalls=[],qrSeen=new Set(),qrT=null;
 function qrPending(){return qrInbox.length+qrCalls.length}
 function qrOn(){return !!(S.settings.qr||{}).on&&!!srv()}
 let alarmT=null,muteUntil=0;const autoQr=new Set();
-function alarmTick(){if(!qrPending()){stopAlarm();return}if(Date.now()>muteUntil)beep(8)}
+let rungOnce=false;function alarmTick(){if(!qrPending()){stopAlarm();return}if(!snd().rep){if(rungOnce)return;rungOnce=true}if(Date.now()>muteUntil)beep(snd().rep?8:3)}
 function startAlarm(){if(alarmT)return;alarmTick();alarmT=setInterval(alarmTick,4300)}
-function stopAlarm(){clearInterval(alarmT);alarmT=null}
+function stopAlarm(){clearInterval(alarmT);alarmT=null;rungOnce=false}
 async function pollQr(){clearTimeout(qrT);if(!qrOn()){qrT=null;stopAlarm();return}
   if(navigator.onLine&&S.session){try{const j=await api('GET',{action:'qrList',since:qrVer});if(!j.same){qrVer=j.ver;qrInbox=j.orders||[];qrCalls=j.calls||[];
     const nw=[...qrInbox,...qrCalls].filter(o=>!qrSeen.has(o.id));[...qrInbox,...qrCalls].forEach(o=>qrSeen.add(o.id));updQrBadge();

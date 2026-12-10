@@ -103,8 +103,22 @@
    ['ค้างจ่าย และสต๊อก','ค้างจ่าย: บันทึกบิลที่ยังไม่จ่ายและรับชำระภายหลัง · สต๊อก: ตั้งจำนวนสินค้า ระบบตัดเมื่อขายและเตือนใกล้หมด'],
    ['จอลูกค้า (iPad/เว็บ)','ตั้งค่า → หน้าจอ & จอลูกค้า กด "เปิดจอลูกค้า" จะเปิดหน้าต่างใหม่ ลากไปจอที่สองหรือเสียบจอนอก แล้วดับเบิลคลิกเพื่อเต็มจอ'],
    ['ปิดกะ และรายงาน','เมนู รายงาน: ดูยอดขายรายวัน ก่อนปิดร้านตรวจเงินสดในลิ้นชักให้ตรงกับระบบ']];
+  var SK='kpos-sound';
+  function sget(){try{return Object.assign({vol:.9,tone:'chime',rep:true},JSON.parse(localStorage.getItem(SK)||'{}'))}catch(e){return {vol:.9,tone:'chime',rep:true}}}
+  function soundHtml(){var c=sget();return '<div class="sect"><h3>เสียงแจ้งเตือน (เฉพาะเครื่องนี้)</h3></div>'+
+    '<div class="field"><label for="kw_vol">ความดัง <b id="kw_volv">'+Math.round(c.vol*100)+'%</b></label><input type="range" id="kw_vol" min="10" max="100" step="5" value="'+Math.round(c.vol*100)+'" style="width:100%"></div>'+
+    '<div class="lbl">เลือกเสียง</div><div class="seg" id="kw_tone">'+[['chime','ติ๊งต่อง'],['bell','กริ่ง'],['short','บี๊บสั้น'],['soft','เสียงเบา']].map(function(m){return '<button type="button" data-t="'+m[0]+'" class="'+(c.tone===m[0]?'on':'')+'">'+m[1]+'</button>'}).join('')+'</div>'+
+    '<div class="toggle"><span class="tt"><b>ดังซ้ำจนกว่าจะรับออเดอร์</b><small>ปิดไว้ = ดังครั้งเดียวตอนมีออเดอร์ใหม่</small></span>'+sw('kw_rep',c.rep)+'</div>'+
+    '<div><button type="button" class="btn" id="kw_test">ทดสอบเสียง</button></div>'}
+  function bindSound(body){var $=function(i){return body.querySelector('#'+i)};function sv(p){var c=sget();for(var k in p)c[k]=p[k];try{localStorage.setItem(SK,JSON.stringify(c))}catch(e){}}
+    var test=function(){try{window.beep&&0}catch(e){}if(typeof window.__kBeep==='function')window.__kBeep(2)};
+    $('kw_vol').addEventListener('input',function(){$('kw_volv').textContent=this.value+'%';sv({vol:this.value/100})});
+    $('kw_vol').addEventListener('change',test);
+    $('kw_tone').addEventListener('click',function(e){var b=e.target.closest('button[data-t]');if(!b)return;Array.prototype.forEach.call($('kw_tone').children,function(x){x.classList.toggle('on',x===b)});sv({tone:b.dataset.t});test()});
+    $('kw_rep').addEventListener('change',function(){sv({rep:this.checked})});
+    $('kw_test').addEventListener('click',test)}
   function renderScreen(body){
-    if(APP){body.innerHTML='<p class="lbl">ในแอป Sunmi ตั้งค่าหน้าจอและจอลูกค้าที่หัวข้อ "เครื่อง & การพิมพ์"</p>';return}
+    if(APP){body.innerHTML='<div style="display:grid;gap:12px;max-width:640px"><p class="lbl" style="margin:0">ในแอป Sunmi ตั้งค่าหน้าจอและจอลูกค้าที่หัวข้อ "เครื่อง & การพิมพ์"</p>'+soundHtml()+'</div>';bindSound(body);return}
     var s=cfg(),hid=(s.navHidden||'').split(',');
     body.innerHTML='<div style="display:grid;gap:12px;max-width:640px">'+
     '<div class="sect"><h3>หน้าจอขาย (เฉพาะเครื่องนี้)</h3></div>'+
@@ -118,7 +132,7 @@
     '<div><button type="button" class="btn" id="kw_add">+ เพิ่มรูปจากเครื่อง</button><input type="file" id="kw_file" accept="image/*" multiple hidden></div>'+
     '<details><summary class="lbl" style="cursor:pointer">หรือใส่เป็นลิงก์รูป</summary><div class="field"><textarea id="kw_ads" rows="3" placeholder="https://.../promo1.jpg (บรรทัดละ 1 ลิงก์)">'+esc(adsList(s.adsUrls).filter(function(u){return u.indexOf('data:')!==0}).join('\n'))+'</textarea></div></details>'+
     '<div class="field"><label for="kw_sec">เปลี่ยนรูปทุกกี่วินาที</label><input id="kw_sec" inputmode="numeric" value="'+(s.adsSec||8)+'"></div>'+
-    '<div><button type="button" class="btn primary" id="kw_open">เปิดจอลูกค้า</button></div></div>';
+    '<div><button type="button" class="btn primary" id="kw_open">เปิดจอลูกค้า</button></div>'+soundHtml()+'</div>';bindSound(body);
     var $=function(i){return body.querySelector('#'+i)};
     $('kw_pos').addEventListener('click',function(e){var b=e.target.closest('button[data-p]');if(!b)return;Array.prototype.forEach.call($('kw_pos').children,function(x){x.classList.toggle('on',x===b)});save({cartPos:b.dataset.p});applyUi(cfg())});
     NAVS.forEach(function(n){$('kw_nv_'+n[0]).addEventListener('change',function(){save({navHidden:NAVS.filter(function(m){return !$('kw_nv_'+m[0]).checked}).map(function(m){return m[0]}).join(',')});applyUi(cfg())})});
