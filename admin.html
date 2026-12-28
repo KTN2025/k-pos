@@ -96,9 +96,21 @@ function qrPng(text){try{const q=qrcode(0,'M');q.addData(text);q.make();const n=
   for(let r=0;r<n;r++)for(let k=0;k<n;k++)if(q.isDark(r,k))x.fillRect((k+m)*cell,(r+m)*cell,cell,cell);return c.toDataURL('image/png')}catch(e){return ''}}
 function msgs(s){const L=links(s.code),line=(D.settings&&D.settings.line)||'';const left=Math.ceil((s.expiry-D.now)/DAY);const ex=dt(s.expiry);
   const lp=D.payments.filter(p=>p.code===s.code&&p.status==='ยืนยัน').sort((a,b)=>b.at-a.at)[0];
-  return {welcome:`ยินดีต้อนรับร้าน ${s.name}${s.branch?' ('+s.branch+')':''} สู่ K-POS\n\nรหัสร้าน: ${s.code}\nเปิดใช้งาน: ${L.open}\nคู่มือใช้งาน: ${L.guide}\nแอปเจ้าของร้าน (ดูยอดขาย/โต๊ะ ใช้ PIN เจ้าของเข้า): ${L.owner}\nใช้ได้ถึง: ${ex}\n\nติดต่อทีมงาน KTN BUSINESS SOLUTION${line?': '+line:''}`,
-    remind:`แจ้งเตือนจาก KTN BUSINESS SOLUTION\nร้าน ${s.name} (รหัส ${s.code}) ใช้งาน K-POS ได้ถึง ${ex}${left>=0?' (เหลือ '+left+' วัน)':' (เลยกำหนดมา '+(-left)+' วัน)'}\n\nต่ออายุได้ที่: ${L.renew}${line?'\nสอบถามเพิ่มเติม: '+line:''}`,
-    receipt:lp?`ใบเสร็จรับเงินค่าระบบ K-POS\nKTN BUSINESS SOLUTION CO.,LTD\n\nร้าน: ${s.name}${s.branch?' ('+s.branch+')':''}\nรหัสร้าน: ${s.code}\nรายการ: ${lp.pkg}\nจำนวนเงิน: ${fmt(lp.price)} บาท\nวันที่ชำระ: ${dtt(lp.at)}\nใช้ได้ถึง: ${ex}\n\nขอบคุณที่ใช้บริการ`:''};}
+  const v={'ร้าน':s.name+(s.branch?' ('+s.branch+')':''),'รหัส':s.code,'ลิงก์เปิดแอป':L.open,'คู่มือ':L.guide,'ลิงก์เจ้าของ':L.owner,'ลิงก์ต่ออายุ':L.renew,'หมดอายุ':ex,'เหลือ':left>=0?'เหลือ '+left+' วัน':'เลยกำหนดมา '+(-left)+' วัน','ติดต่อ':line+(D.settings.phone?' โทร '+D.settings.phone:''),'แพ็กเกจ':lp?lp.pkg:'','ราคา':lp?fmt(lp.price):'','วันที่จ่าย':lp?dtt(lp.at):''};
+  const fill=k=>((D.msgs||{})[k]||MSGD[k]).replace(/\{([^{}]+)\}/g,(m,x)=>x in v?v[x]:m);
+  return {welcome:fill('welcome'),remind:fill('remind'),receipt:lp?fill('receipt'):''}}
+const MSGD={welcome:'ยินดีต้อนรับร้าน {ร้าน} สู่ K-POS\n\nรหัสร้าน: {รหัส}\nเปิดใช้งาน: {ลิงก์เปิดแอป}\nคู่มือใช้งาน: {คู่มือ}\nแอปเจ้าของร้าน (ดูยอดขาย/โต๊ะ แก้ราคา ใช้ PIN เจ้าของเข้า): {ลิงก์เจ้าของ}\nใช้ได้ถึง: {หมดอายุ}\n\nติดต่อทีมงาน KTN BUSINESS SOLUTION: {ติดต่อ}',
+  remind:'แจ้งเตือนจาก KTN BUSINESS SOLUTION\nร้าน {ร้าน} (รหัส {รหัส}) ใช้งาน K-POS ได้ถึง {หมดอายุ} ({เหลือ})\n\nต่ออายุได้ที่: {ลิงก์ต่ออายุ}\nสอบถามเพิ่มเติม: {ติดต่อ}',
+  receipt:'ใบเสร็จรับเงินค่าระบบ K-POS\nKTN BUSINESS SOLUTION CO.,LTD\n\nร้าน: {ร้าน}\nรหัสร้าน: {รหัส}\nรายการ: {แพ็กเกจ}\nจำนวนเงิน: {ราคา} บาท\nวันที่ชำระ: {วันที่จ่าย}\nใช้ได้ถึง: {หมดอายุ}\n\nขอบคุณที่ใช้บริการ'};
+const MSGN={welcome:'ต้อนรับ + คู่มือ',remind:'เตือนใกล้หมดอายุ',receipt:'ใบเสร็จค่าระบบ'};
+/* สุขภาพร้าน: มาจากเครื่อง POS ที่รายงานเข้าเซิร์ฟเวอร์ */
+let HL=null;
+async function hpost(b){const r=await fetch(window.K_POS_SERVER,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...b,adminToken:T})});const j=await r.json();if(j.error)throw new Error(j.error);return j}
+async function loadHealth(){try{HL=(await hpost({action:'adminHealth'})).shops||{};const l=$('#list');if(l)l.innerHTML=listHtml();else if(tab==='shops')render();const n=$('#bellN');if(n){const x=bellCount();n.textContent=x;n.hidden=!x}}catch(e){}}
+function probs(s){const h=HL&&HL[s.code];if(!h||s.state==='suspended')return [];const o=[];Object.entries(h.hlth||{}).forEach(([d,x])=>{if(D.now-x.at<3*DAY)(x.bad||[]).forEach(b=>o.push(d+': '+b))});return o}
+function healthCard(s){if(!s.code)return '';const h=(HL||{})[s.code]||{},ds=Object.entries(h.hlth||{}).sort((a,b)=>b[1].at-a[1].at),st=String(h.strict)==='1',lg=+h.leg||0;
+  return `<div class="card"><p class="h3">สถานะเครื่องในร้าน</p>${ds.map(([d,x])=>`<div class="row"><span>${(x.bad||[]).length?'⚠️':'✅'} ${esc(d)}${x.main?' · เครื่องหลัก':''}<small>${(x.bad||[]).length?esc(x.bad.join(' · ')):'ปกติ'}${x.uns?' · รอส่ง '+(+x.uns)+' รายการ':''}</small></span><span style="text-align:right"><small>${dtt(x.at)}<br>v${esc(x.v||'-')}</small></span></div>`).join('')||'<p class="lbl">'+(HL?'ยังไม่มีเครื่องรายงานเข้ามา (ต้องเปิดแอปเวอร์ชันใหม่ก่อน)':'กำลังโหลด หรือติดต่อเซิร์ฟเวอร์ร้านไม่ได้')+'</p>'}
+    <div class="row"><span>🔒 ล็อกข้อมูลร้าน<small>${st?'เปิดอยู่ เฉพาะเครื่องที่ยืนยัน PIN แล้วอ่านหรือแก้ข้อมูลร้านได้':'ยังไม่เปิด'+(lg?' · เครื่องเวอร์ชันเก่าเข้าล่าสุด '+dtt(lg):'')}</small></span><button class="cbtn" data-strict="${st?0:1}">${st?'ปิดล็อก':'เปิดล็อก'}</button></div></div>`}
 async function shareText(t){if(navigator.share){try{await navigator.share({text:t});return}catch(e){if(e&&e.name==='AbortError')return}}copyText(t,'คัดลอกข้อความแล้ว วางส่งใน LINE ได้เลย')}
 function seenHtml(s){if(!s.lastSeen)return '<div class="seen"><span class="dot"></span>ยังไม่เคยเปิดใช้งาน</div>';const d=(D.now-s.lastSeen)/DAY;
   return `<div class="seen"><span class="dot ${d<=1?'g':d<=7?'a':''}"></span>ใช้งานล่าสุด ${dtt(s.lastSeen)}${(s.sys||{}).lastDevice?' · '+esc(s.sys.lastDevice):''}${d>7?' · เงียบมา '+Math.floor(d)+' วัน':''}</div>`}
@@ -122,6 +134,7 @@ function shopHead(s){const L=links(s.code),left=Math.ceil((s.expiry-D.now)/DAY),
     <p class="lbl" style="margin:2px 0 0">ข้อความพร้อมส่ง (กดแล้วเปิดแชร์ หรือคัดลอกไปวางใน LINE)</p>
     <div class="btns"><button class="btn" data-msgk="welcome">ต้อนรับ + คู่มือ</button><button class="btn" data-msgk="remind">เตือนใกล้หมด</button></div>
     <button class="btn p" data-msgk="receipt">ส่งใบเสร็จค่าระบบ</button></div>
+  ${healthCard(s)}
   <div class="card"><p class="h3">ประวัติการชำระเงิน</p>${pays.length?pays.map(p=>`<div class="row"><span>${esc(p.pkg)}<small>${dtt(p.at)} · ${esc(p.status)}</small></span><b class="num">฿${fmt(p.price)}</b></div>`).join(''):'<span class="lbl">ยังไม่มีรายการชำระเงิน</span>'}</div>
   <div class="card"><p class="h3">บันทึกกิจกรรม</p><div class="tl">${ev.map(e=>`<div><i></i><span>${esc(e.t)}<small>${dtt(e.at)}</small></span></div>`).join('')}</div></div>`}
 function login(setup){$('#app').innerHTML=`<div class="login"><h1><span>K</span> POS · KTN</h1><p class="lbl">${setup?'ตั้งรหัสแอดมินครั้งแรก (อย่างน้อย 6 ตัว)':'เข้าสู่ระบบแอดมิน'}</p>
@@ -129,7 +142,7 @@ function login(setup){$('#app').innerHTML=`<div class="login"><h1><span>K</span>
   ${API?'':'<p class="err">ยังไม่ได้ใส่ลิงก์ K-Central ใน config.js</p>'}</div>`;
   $('#lg').onclick=async()=>{try{const j=await post({action:setup?'adminSetup':'adminLogin',password:$('#pw').value});T=j.token;try{localStorage.setItem('kc-token',T)}catch(e){}load()}catch(e){if(e.message==='SETUP')return login(true);$('#le').textContent=e.message}};
   $('#pw').onkeydown=e=>{if(e.key==='Enter')$('#lg').click()}}
-async function load(){try{D=await post({action:'adminData'});render()}catch(e){if(T)toast(e.message)}}
+async function load(){try{D=await post({action:'adminData'});render();loadHealth()}catch(e){if(T)toast(e.message)}}
 function counts(){const s=D.shops,now=D.now;return {all:s.length,trial:s.filter(x=>x.state==='trial').length,active:s.filter(x=>x.state==='active').length,
   soon:s.filter(x=>x.expiry>now&&x.expiry-now<7*DAY&&x.state!=='suspended').length,expired:s.filter(x=>x.state==='expired'||x.state==='grace').length,
   pend:D.payments.filter(p=>p.status==='รอตรวจ').length,month:D.payments.filter(p=>p.status!=='สลิปไม่ถูกต้อง'&&new Date(p.at).getMonth()===new Date().getMonth()&&new Date(p.at).getFullYear()===new Date().getFullYear()).reduce((a,p)=>a+p.price,0)}}
@@ -137,15 +150,16 @@ const IC={bell:'<path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 20a2 2 0 0
 const svg=k=>'<svg viewBox="0 0 24 24">'+IC[k]+'</svg>';
 const isSoon=s=>s.expiry>D.now&&s.expiry-D.now<7*DAY&&s.state!=='suspended';
 function render(){const c=counts();
-  const body={shops:shopsV,pays:paysV,set:setV}[tab]();const n=c.pend+c.soon;
-  $('#app').innerHTML=`<div class="top"><h1 data-tab="shops"><span>K</span> POS · KTN</h1><button class="ib" data-act="bell" aria-label="แจ้งเตือน">${svg('bell')}${n?`<span class="bd">${n}</span>`:''}</button><button class="ib" id="rf" aria-label="โหลดใหม่">${svg('rf')}</button></div>
+  const body={shops:shopsV,pays:paysV,set:setV}[tab]();const n=bellCount();
+  $('#app').innerHTML=`<div class="top"><h1 data-tab="shops"><span>K</span> POS · KTN</h1><button class="ib" data-act="bell" aria-label="แจ้งเตือน">${svg('bell')}<span class="bd" id="bellN" ${n?'':'hidden'}>${n}</span></button><button class="ib" id="rf" aria-label="โหลดใหม่">${svg('rf')}</button></div>
   <main>${tab==='shops'?'':'<button class="back" data-tab="shops">← รายการร้าน</button>'}${body}</main><footer>ระบบโดย KTN BUSINESS SOLUTION CO.,LTD</footer>
   <nav class="bar"><button class="${tab==='pays'?'on':''}" data-tab="pays"><span class="ic">${svg('pays')}${c.pend?`<span class="bd">${c.pend}</span>`:''}</span>ตรวจสลิป</button><button class="add" data-act="newShop" aria-label="เพิ่มร้าน">${svg('plus')}</button><button class="${tab==='set'?'on':''}" data-tab="set">${svg('set')}ตั้งค่า</button></nav>`;
   $('#rf').onclick=load;bindAfter()}
+function bellCount(){const c=counts();return c.pend+c.soon+D.shops.filter(s=>probs(s).length).length}
 function tag(s){const left=Math.ceil((s.expiry-D.now)/DAY);
   if(s.state==='suspended')return ['off','ระงับ'];if(s.state==='expired')return ['off','หมดอายุ'];if(s.state==='grace')return ['warn','เลยกำหนด '+Math.max(0,-left)+' วัน'];
   if(s.state==='trial')return ['trial','ทดลอง '+Math.max(0,left)+' วัน'];return [left<=7?'warn':'ok','เหลือ '+Math.max(0,left)+' วัน']}
-function shopRow(s){const t=tag(s);return `<button class="srow" data-shop="${esc(s.code)}"><span>${esc(s.name)}${s.branch?' · '+esc(s.branch):''}</span><span class="tag ${t[0]}">${t[1]}</span></button>`}
+function shopRow(s){const t=tag(s);return `<button class="srow" data-shop="${esc(s.code)}"><span>${probs(s).length?'⚠️ ':''}${esc(s.name)}${s.branch?' · '+esc(s.branch):''}</span><span class="tag ${t[0]}">${t[1]}</span></button>`}
 const FILTERS={all:()=>true,active:s=>s.state==='active',trial:s=>s.state==='trial',soon:isSoon,expired:s=>s.state==='expired'||s.state==='grace',suspended:s=>s.state==='suspended'};
 function listHtml(){const ql=q.toLowerCase();const order={exp:(a,b)=>a.expiry-b.expiry,new:(a,b)=>b.created-a.created,name:(a,b)=>String(a.name).localeCompare(String(b.name),'th')}[sort];
   return D.shops.filter(s=>FILTERS[filter](s)&&(!ql||[s.code,s.name,s.branch,s.phone,s.owner].join(' ').toLowerCase().includes(ql))).sort(order).map(shopRow).join('')||'<p class="lbl">ไม่พบร้าน</p>'}
@@ -156,11 +170,12 @@ function shopsV(){const c=counts();
   <div class="sr"><input id="q" placeholder="ค้นหา ชื่อร้าน รหัส เบอร์" value="${esc(q)}"></div>
   <div class="sort"><label for="so">เรียงตาม</label><select id="so">${[['exp','ใกล้หมดอายุก่อน'],['new','สมัครล่าสุด'],['name','ชื่อร้าน']].map(([k,n])=>`<option value="${k}" ${sort===k?'selected':''}>${n}</option>`).join('')}</select></div>
   <div id="list" style="display:grid;grid-template-columns:minmax(0,1fr);gap:10px">${listHtml()}</div>`}
-function bellSheet(){const c=counts(),soon=D.shops.filter(isSoon).sort((a,b)=>a.expiry-b.expiry);
+function bellSheet(){const pr=D.shops.filter(s=>probs(s).length),c=counts(),soon=D.shops.filter(isSoon).sort((a,b)=>a.expiry-b.expiry);
   $('#sheet').innerHTML=`<div class="sheet" data-x="1"><div class="in"><h2>แจ้งเตือน</h2>
     ${c.pend?`<button class="srow" data-tab="pays"><span>สลิปรอตรวจ</span><span class="tag warn">${c.pend} รายการ</span></button>`:''}
     ${soon.length?'<p class="h3">ร้านใกล้หมดอายุ</p>'+soon.map(shopRow).join(''):''}
-    ${!c.pend&&!soon.length?'<p class="lbl">ไม่มีเรื่องที่ต้องดูตอนนี้</p>':''}
+    ${pr.length?'<p class="h3">เครื่องในร้านมีปัญหา</p>'+pr.map(s=>`<button class="srow" data-shop="${esc(s.code)}" style="padding:10px 16px"><span style="white-space:normal">${esc(s.name)}<small style="display:block;font-weight:400;color:var(--muted)">${esc(probs(s).join(' · '))}</small></span></button>`).join(''):''}
+    ${!c.pend&&!soon.length&&!pr.length?'<p class="lbl">ไม่มีเรื่องที่ต้องดูตอนนี้</p>':''}
     <button class="btn" data-x="1">ปิด</button></div></div>`;
   $('#sheet').onclick=e=>{if(e.target.dataset.x||e.target.closest('[data-tab]'))$('#sheet').innerHTML=''}}
 function paysV(){const pend=D.payments.filter(p=>p.status==='รอตรวจ'),done=D.payments.filter(p=>p.status!=='รอตรวจ').slice(0,40);
@@ -171,7 +186,12 @@ function paysV(){const pend=D.payments.filter(p=>p.status==='รอตรวจ'
 function setV(){const s=D.settings;return `<div class="card"><h3 style="margin:0">ทั่วไป</h3>
   <div class="field"><label>พร้อมเพย์รับเงินของ KTN (เบอร์/เลขบัตร/เลขนิติบุคคล)</label><input id="s_pp" value="${esc(s.promptpay)}" inputmode="numeric"></div>
   <div class="g2"><div class="field"><label>ทดลองใช้ฟรี (วัน, 1–30)</label><input id="s_tr" type="number" value="${s.trialDays}"></div><div class="field"><label>ขายต่อได้หลังหมดอายุ (วัน)</label><input id="s_gr" type="number" value="${s.graceDays}"></div></div>
-  <div class="field"><label>ลิงก์ LINE ติดต่อ</label><input id="s_ln" value="${esc(s.line)}"></div><button class="btn p" data-act="saveSet">บันทึก</button></div>
+  <div class="field"><label>ลิงก์ LINE ติดต่อ (แสดงในทุกแอป)</label><input id="s_ln" value="${esc(s.line)}"></div><div class="field"><label>เบอร์โทรติดต่อ (แสดงในแอปร้าน เว้นว่างได้)</label><input id="s_ph" value="${esc(s.phone||'')}" inputmode="tel"></div><button class="btn p" data-act="saveSet">บันทึก</button></div>
+  <div class="card"><h3 style="margin:0">📣 ประกาศถึงทุกร้าน</h3><div class="field"><textarea id="nw_t" maxlength="500" style="height:96px" placeholder="เช่น คืนนี้ 23.00–23.30 น. ปิดปรับปรุงระบบ">${esc((D.news||{}).text||'')}</textarea></div>
+    <p class="lbl" style="margin:0">${(D.news||{}).on?'กำลังประกาศอยู่ ตั้งแต่ '+dtt(D.news.at):'ตอนนี้ไม่มีประกาศ'} · ขึ้นในแอปร้านและแอปเจ้าของภายใน 1 ชั่วโมง จนกว่าร้านจะกดรับทราบ</p>
+    <div class="btns"><button class="btn p" data-act="newsOn">ประกาศ</button>${(D.news||{}).on?'<button class="btn d" data-act="newsOff">หยุดประกาศ</button>':''}</div></div>
+  <div class="card"><h3 style="margin:0">ข้อความส่งลูกค้า</h3><p class="lbl" style="margin:0">คำในวงเล็บ { } ระบบเติมให้เอง ลบได้แต่อย่าแก้ตัวสะกด · ลบข้อความทั้งหมดแล้วบันทึก = กลับไปใช้ข้อความเดิม</p>
+    ${Object.keys(MSGN).map(k=>`<div class="field"><label>${MSGN[k]}</label><textarea id="ms_${k}" maxlength="1500" style="height:170px">${esc((D.msgs||{})[k]||MSGD[k])}</textarea></div>`).join('')}<button class="btn p" data-act="saveMsg">บันทึกข้อความ</button></div>
   <div class="card"><h3 style="margin:0">แพ็กเกจและราคา (ต่อร้าน/สาขา)</h3>${D.packages.map((p,i)=>`<div style="display:grid;grid-template-columns:1fr 70px 90px 40px;gap:6px;align-items:center">
     <input class="pk" data-i="${i}" data-k="name" value="${esc(p.name)}" style="height:40px;border-radius:8px;border:1px solid var(--line);padding:0 8px;background:var(--surface)">
     <input class="pk" data-i="${i}" data-k="days" type="number" value="${p.days}" title="จำนวนวัน" style="height:40px;border-radius:8px;border:1px solid var(--line);padding:0 6px;background:var(--surface)">
@@ -194,6 +214,8 @@ function shopSheet(code){const s=code?D.shops.find(x=>x.code===code):{code:'',na
     const mk=e.target.closest('[data-msgk]');if(mk){const t=msgs(s)[mk.dataset.msgk];if(!t){toast('ยังไม่มีรายการชำระที่ยืนยันแล้ว จึงยังออกใบเสร็จไม่ได้');return}shareText(t);return}
     const su=e.target.closest('[data-susp]');if(su){if(!su.dataset.ok){su.dataset.ok=1;su.textContent=su.dataset.susp==='suspended'?'กดอีกครั้งเพื่อยืนยันระงับ':'กดอีกครั้งเพื่อยืนยันเปิดใช้';return}
       try{await post({action:'shopSave',shop:{code:s.code,name:s.name,branch:s.branch,owner:s.owner,phone:s.phone,line:s.line,status:su.dataset.susp,expiry:s.expiry,note:s.note||''}});toast(su.dataset.susp==='suspended'?'ระงับร้านแล้ว':'เปิดใช้งานร้านแล้ว');$('#sheet').innerHTML='';load()}catch(er){toast(er.message)}return}
+    const lk=e.target.closest('[data-strict]');if(lk){const on=lk.dataset.strict==='1';if(!lk.dataset.ok){lk.dataset.ok=1;lk.textContent=on?'เครื่องเก่าต้องเปิดแอปใหม่ · กดยืนยัน':'กดอีกครั้งเพื่อปิดล็อก';return}
+      try{await hpost({action:'adminStrict',shop:s.code,on});toast(on?'ล็อกข้อมูลร้านแล้ว':'ปิดล็อกแล้ว');await loadHealth();shopSheet(s.code)}catch(er){toast(er.message)}return}
     const a=e.target.closest('[data-add]');if(a){try{await post({action:'shopAddDays',code,days:+a.dataset.add});toast('เพิ่ม '+a.dataset.add+' วันแล้ว');$('#sheet').innerHTML='';load()}catch(er){toast(er.message)}return}
     if(e.target.closest('[data-act="saveShop"]')){const v=id=>$('#'+id).value;const [y,m,d]=v('e_exp').split('-').map(Number);
       try{const j=await post({action:'shopSave',shop:{code:s.code,name:v('e_name'),branch:v('e_branch'),owner:v('e_owner'),phone:v('e_phone'),line:v('e_line'),status:v('e_status'),expiry:new Date(y,m-1,d,23,59).getTime(),note:v('e_note')}});
@@ -207,7 +229,9 @@ document.addEventListener('click',async e=>{const cp0=e.target.closest('#app [da
   const a=e.target.closest('[data-act]');if(!a||$('#sheet').contains(a))return;const act=a.dataset.act;
   try{if(act==='newShop')shopSheet('');
     if(act==='bell')bellSheet();
-    if(act==='saveSet'){await post({action:'settingsSave',settings:{promptpay:$('#s_pp').value,trialDays:$('#s_tr').value,graceDays:$('#s_gr').value,line:$('#s_ln').value}});toast('บันทึกแล้ว');load()}
+    if(act==='saveSet'){await post({action:'settingsSave',settings:{promptpay:$('#s_pp').value,trialDays:$('#s_tr').value,graceDays:$('#s_gr').value,line:$('#s_ln').value,phone:$('#s_ph').value}});toast('บันทึกแล้ว');load()}
+    if(act==='newsOn'||act==='newsOff'){await post({action:'newsSave',news:{text:$('#nw_t').value,on:act==='newsOn'}});toast(act==='newsOn'?'ประกาศแล้ว':'หยุดประกาศแล้ว');load()}
+    if(act==='saveMsg'){const m={};Object.keys(MSGN).forEach(k=>{const v=$('#ms_'+k).value.trim();m[k]=v===MSGD[k].trim()?'':v});await post({action:'msgSave',msgs:m});toast('บันทึกข้อความแล้ว');load()}
     if(act==='savePkg'){const pk=D.packages.map(p=>({...p}));document.querySelectorAll('.pk').forEach(i=>{const p=pk[+i.dataset.i];p[i.dataset.k]=i.type==='checkbox'?i.checked:i.type==='number'?+i.value:i.value});await post({action:'pkgSave',packages:pk});toast('บันทึกแพ็กเกจแล้ว');load()}
     if(act==='pw'){const j=await post({action:'adminPassword',oldPassword:$('#op').value,newPassword:$('#np').value});T=j.token;try{localStorage.setItem('kc-token',T)}catch(er){}toast('เปลี่ยนรหัสแล้ว')}
     if(act==='logout'){T='';try{localStorage.removeItem('kc-token')}catch(er){}login()}}catch(er){toast(er.message)}});

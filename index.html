@@ -386,7 +386,7 @@ table.data tr.void td{color:var(--muted);text-decoration:line-through}
     <div class="compat" id="compat" hidden></div>
     <div class="licbar" id="licBar" hidden></div>
     <section class="view" id="view"></section>
-    <div class="vendor">ระบบโดย <b>KTN BUSINESS SOLUTION CO.,LTD</b> · LINE: lin.ee/RmteuQA</div>
+    <div class="vendor">ระบบโดย <b>KTN BUSINESS SOLUTION CO.,LTD</b> · <span data-ktn-txt>LINE: lin.ee/RmteuQA</span></div>
   </main>
 </div>
 <div id="modalRoot"></div>
@@ -401,6 +401,8 @@ table.data tr.void td{color:var(--muted);text-decoration:line-through}
 (function(){
 'use strict';
 /* ================= utilities ================= */
+const APPV='2026.12.28';
+const KTN_TXT=()=>window.KTN_TXT?window.KTN_TXT():'LINE: lin.ee/RmteuQA';
 const SUP=(()=>{try{const q=new URLSearchParams(location.search);const c=(q.get('support')||'').toUpperCase().replace(/[^A-Z0-9]/g,'');return c&&q.get('tk')?{code:c,tk:q.get('tk')}:null}catch(e){return null}})();
 const KEY=SUP?'kpos.sup.'+SUP.code:window.K_CENTRAL?'kpos.v2':'ktnpos.v1'; // แยกที่เก็บจากแอปเก่า (ktn-pos) ที่อยู่โดเมนเดียวกัน
 const $=s=>document.querySelector(s);
@@ -1121,6 +1123,8 @@ function setData(){
     ${S.demo?`<div class="note"><b>ตอนนี้เป็นข้อมูลตัวอย่าง</b> (เมนู ผังโต๊ะ และบิลทดลอง) ล้างบิลตัวอย่างแล้วเก็บเมนู/ผังไว้แก้ต่อได้<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn accent" data-a="clearDemo">ล้างบิลตัวอย่าง เก็บเมนูและโต๊ะ</button></div></div>`:''}
     <div class="sect"><h3>สำรองข้อมูล</h3></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-a="backup">ดาวน์โหลดไฟล์สำรอง (.json)</button><button class="btn" data-a="restore">กู้คืนจากไฟล์</button></div>
+    ${shopCode()?`<div class="sect"><h3>ย้อนการตั้งค่า</h3></div><p class="lbl" style="margin:0">แก้เมนู ราคา หรือโต๊ะผิด ย้อนกลับไปรอบก่อนได้ (เก็บ 15 รอบล่าสุด · บิลและ PIN ไม่ถูกย้อน)</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-a="histOpen">เลือกรอบที่จะย้อน</button><button class="btn" data-a="diag">🩺 ตรวจปัญหาเครื่องนี้</button></div>`:''}
     <div class="sect"><h3>ล้างข้อมูล</h3></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn danger" data-a="purgeOld">ลบบิลที่ซิงก์แล้วเกิน 60 วัน</button><button class="btn danger" data-a="resetAll">รีเซ็ตทั้งหมด</button></div>
   </div>`;
@@ -1129,19 +1133,33 @@ function setData(){
 /* ================= sync / network ================= */
 async function api(method,params,body){
   const url=srv(); if(!url) throw new Error(licOn()?'ยังไม่ได้ใส่รหัสร้าน':'ยังไม่ได้ใส่ลิงก์ Web App ใน ตั้งค่า › เชื่อมต่อ');
-  const sc=shopCode(); if(sc){if(method==='GET')params={...params,shop:sc};else body={...body,shop:sc}}
   if(!navigator.onLine) throw new Error('ตอนนี้ออฟไลน์อยู่');
-  let r;
-  if(method==='GET') r=await fetch(url+(url.includes('?')?'&':'?')+new URLSearchParams(params));
-  else r=await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)});
-  const j=await r.json(); if(j.error) throw new Error(j.error); return j;
+  const sc=shopCode(),d=method==='GET'?params:body,act=d.action;
+  if(!sc||PUB_ACT.has(act)){return method==='GET'?rawGet(url,sc?{...d,shop:sc}:d):rawPost(url,sc?{...d,shop:sc}:d)}
+  if(!devKey())await autoKey();
+  const go=()=>{const k=devKey();const x={...d,shop:sc};if(k){x.key=k;if(method==='GET')x.read=1}return method==='GET'&&!k?rawGet(url,x):rawPost(url,x)};
+  try{const j=await go();if(S.keyNeed){S.keyNeed=false;renderLicBar()}return j}
+  catch(e){if(!/^AUTH/.test(e.message))throw e;
+    S.key=null;keyTry=0;await autoKey();if(devKey())return go();
+    S.keyNeed=true;saveNow();renderLicBar();throw new Error('เครื่องนี้ต้องยืนยัน PIN ก่อน (แถบด้านบน)')}
 }
+/* ===== กุญแจประจำเครื่อง: ยืนยันด้วย PIN ครั้งเดียว เซิร์ฟเวอร์ถึงให้อ่าน/แก้ข้อมูลร้าน ===== */
+const PUB_ACT=new Set(['ping','fcPhotos','kfcLogin']);
+let keyTry=0,keyP=null;
+async function rawGet(url,p){const j=await(await fetch(url+(url.includes('?')?'&':'?')+new URLSearchParams(p))).json();if(j.error)throw new Error(j.error);return j}
+async function rawPost(url,b){const j=await(await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(b)})).json();if(j.error)throw new Error(j.error);return j}
+function devKey(){return S.key&&S.key.shop===shopCode()?S.key.k:''}
+async function pinHash(pin){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(shopCode()+':'+pin));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+async function authKey(arg){const j=await rawPost(srv(),{action:'auth',shop:shopCode(),...arg});if(j.key){S.key={shop:shopCode(),k:j.key};S.keyNeed=false;saveNow();renderLicBar()}return j}
+function autoKey(){if(keyP)return keyP;if(Date.now()-keyTry<600000)return Promise.resolve();keyTry=Date.now();
+  keyP=(async()=>{try{if(SUP)await authKey({adminToken:SUP.tk});
+    else if(!S.demo){const u=S.users.find(x=>x.role==='owner'&&x.pin)||S.users.find(x=>x.pin);await authKey(u?{h:await pinHash(u.pin)}:{})}}catch(e){}keyP=null})();return keyP}
 let syncing=false,syncT=null;
 function syncSoon(){clearTimeout(syncT);syncT=setTimeout(()=>sync(false),800)}
 async function sync(manual){
   if(syncing) return; if(!srv()){if(manual)toast('ใส่ลิงก์ Web App ที่ ตั้งค่า › เชื่อมต่อ ก่อน');return}
   if(!manual&&!S.settings.autoSync) return;
-  await syncShifts();await flushKitchen();await syncMembers();await autoPushCfg();await autoPullCfg();if(shopCode()){await pullImgs();pushImgs(false)}await syncDebts();
+  await syncShifts();await flushKitchen();await syncMembers();await autoPushCfg();await autoPullCfg();if(shopCode()){await pullImgs();pushImgs(false)}await syncDebts();sendHealth();
   const pend=S.orders.filter(o=>!o.synced&&!o.demo).slice(0,40); if(!pend.length){if(manual)toast('ซิงก์ครบแล้ว');syncing=false;updateSync();return}
   syncing=true;
   try{const j=await api('POST',null,{action:'orders',device:S.settings.device,orders:pend});
@@ -1350,12 +1368,11 @@ const A={
   rmQr(){S.settings.qrImage='';save();setPay()},
   async testConn(){try{const j=await api('GET',{action:'ping'});toast('เชื่อมต่อสำเร็จ: '+(j.sheet||'Google Sheet')+(j.foodcost?' · K-Food cost: '+j.foodcost:''))}catch(e){toast('เชื่อมต่อไม่สำเร็จ: '+e.message)}},
   syncNow(){sync(true)},
-  async pushCfg(){try{const c=JSON.parse(JSON.stringify({users:S.users,settings:S.settings,pay:S.pay,cats:S.cats,menu:S.menu,zones:S.zones,tables:S.tables,decos:S.decos}));c.menu.forEach(m=>m.img='');c.settings.qrImage='';delete c.settings.device;
-    await api('POST',null,{action:'saveConfig',config:c});toast('ส่งการตั้งค่าขึ้น Sheet แล้ว')}catch(e){toast('ส่งไม่สำเร็จ: '+e.message)}},
+  async pushCfg(){await A.pushNow()},
   async pullCfg(){try{const j=await api('GET',{action:'getConfig'});if(!j.config)return toast('ยังไม่มีการตั้งค่าใน Sheet');applyCfg(j.config,j.ver);render();toast('ดึงการตั้งค่าแล้ว')}catch(e){toast('ดึงไม่สำเร็จ: '+e.message)}},
   clearDemo(){S.orders=S.orders.filter(o=>!o.demo);S.bills={};S.cur=null;S.demo=false;S.seq={d:'',n:0};S.q={d:'',n:0};
     if(S.shift&&S.shift.demo)S.shift=null;S.members=S.members.filter(m=>!m.demo);S.shifts=S.shifts.filter(x=>!x.demo);if(!S.shifts.length)S.shiftSeq=0;save();render();toast('ล้างบิลและกะตัวอย่างแล้ว')},
-  backup(){download('ktn-pos-backup-'+dkey()+'.json',JSON.stringify(S),'application/json')},
+  backup(){download('ktn-pos-backup-'+dkey()+'.json',JSON.stringify({...S,key:undefined}),'application/json')},
   restore(){$('#fileJson').click()},
   purgeOld(){const lim=Date.now()-60*864e5;const n=S.orders.length;S.orders=S.orders.filter(o=>!(o.synced&&o.paidAt<lim));save();toast('ลบแล้ว '+(n-S.orders.length)+' บิล');renderSettings()},
   resetAll(){const doit=()=>{try{localStorage.removeItem(KEY)}catch(e){}const us=S.users,ses=S.session;S=defaults();S.demo=false;S.menu=[];S.tables=[];S.decos=[];S.users=us;S.session=ses;saveNow();closeModal();render();toast('รีเซ็ตแล้ว เริ่มเพิ่มเมนูได้เลย')};
@@ -1409,7 +1426,7 @@ function renderLock(){
     <div class="err">${lockMsg}</div>
     ${padHTML('lockKey')}
     ${S.demo?`<div class="hint">ข้อมูลตัวอย่าง: เจ้าของ 1234 · ผู้จัดการ 2222 · พนักงาน 1111<br>เปลี่ยนได้ที่ ตั้งค่า › ผู้ใช้ & PIN</div>`:''}
-  </div><div class="lv">ระบบโดย KTN BUSINESS SOLUTION CO.,LTD · LINE: lin.ee/RmteuQA</div>`;
+  </div><div class="lv">ระบบโดย KTN BUSINESS SOLUTION CO.,LTD · ${esc(KTN_TXT())}</div>`;
 }
 A.lockKey=el=>{lockBuf=pinStep(lockBuf,el.dataset.k);lockMsg='';
   const u=S.users.find(x=>x.pin===lockBuf);
@@ -1424,6 +1441,7 @@ A.userMenu=()=>{const u=me();if(!u)return;
   modal(mh(esc(u.name)+' · '+ROLE_TH[u.role])+`<div class="mb"><div class="mlist">
     <button class="btn" data-a="lockNow">ล็อกหน้าจอ / สลับผู้ใช้</button>
     ${S.shift?'<button class="btn" data-a="shiftPanel">ดูกะปัจจุบัน</button>':'<button class="btn" data-a="shiftOpen">เปิดกะ</button>'}
+    <button class="btn" data-a="diag">🩺 ตรวจปัญหาเครื่องนี้</button>
     <button class="btn" data-a="refresh">รีเฟรชแอป</button></div></div>`)};
 A.lockNow=()=>{S.session=null;actAs=null;closeModal();saveNow();render()};
 document.addEventListener('pointerdown',()=>{lastAct=Date.now()},true);
@@ -1466,6 +1484,52 @@ A.userDel=el=>{const u=S.users.find(x=>x.id===el.dataset.id);
   if(u.role==='owner'&&S.users.filter(x=>x.role==='owner').length===1)return toast('ต้องมีเจ้าของอย่างน้อย 1 คน');
   if(S.session&&S.session.uid===u.id)return toast('ลบผู้ใช้ที่กำลังใช้งานอยู่ไม่ได้');
   S.users=S.users.filter(x=>x!==u);saveNow();closeModal();setUsers()};
+
+/* ================= ตรวจปัญหา / ย้อนการตั้งค่า ================= */
+A.keyAsk=()=>modal(mh('ยืนยันเครื่องนี้')+`<div class="mb"><p>ใส่ PIN ของพนักงานหรือเจ้าของร้าน 1 ครั้ง เพื่อให้เครื่องนี้ส่งและรับข้อมูลร้านได้</p><div class="field"><label for="kpin">PIN</label><input id="kpin" type="password" inputmode="numeric" maxlength="6" autocomplete="off"></div><div class="err" id="kerr"></div></div><div class="mf"><button class="btn" data-a="close">ปิด</button><button class="btn primary" data-a="keyGo">ยืนยัน</button></div>`);
+A.keyGo=async()=>{const p=$('#kpin').value.trim();if(!/^\d{4,6}$/.test(p)){$('#kerr').textContent='PIN เป็นตัวเลข 4–6 หลัก';return}
+  try{await authKey({h:await pinHash(p)});closeModal();toast('ยืนยันเครื่องแล้ว');S.cfgVer='';sync(false)}catch(e){const x=$('#kerr');if(x)x.textContent=e.message}};
+function pendN(){return S.orders.filter(o=>!o.synced&&!o.demo).length+S.shifts.filter(x=>!x.synced&&!x.demo).length+(S.kq||[]).length}
+function storeMB(){try{return (localStorage.getItem(KEY)||'').length*2/1048576}catch(e){return 0}}
+function localBad(){const b=[];if(S.keyNeed)b.push('ยังไม่ยืนยันเครื่อง');if(window._mainClash)b.push('มีเครื่องหลักซ้ำ ('+window._mainClash+')');
+  const old=S.orders.filter(o=>!o.synced&&!o.demo&&Date.now()-o.paidAt>1800000).length;if(old)b.push('บิลค้างส่งเกิน 30 นาที '+old+' บิล');
+  if(storeMB()>7)b.push('พื้นที่ในเครื่องใกล้เต็ม');return b}
+let hSent=0,hLast='';
+async function sendHealth(){if(SUP||S.demo||!devKey()||!navigator.onLine)return;const x={v:APPV,main:!!S.settings.mainDevice,uns:pendN(),bad:localBad()},k=JSON.stringify(x.bad);
+  if(Date.now()-hSent<(k===hLast?1800000:300000))return;hSent=Date.now();hLast=k;try{await api('POST',null,{action:'health',device:S.settings.device,health:x})}catch(e){}}
+async function diagRun(){const R=[],add=(s,t,d,a,l)=>R.push({s,t,d,a,l});
+  const on=navigator.onLine;add(on?'ok':'bad','อินเทอร์เน็ต',on?'ต่ออยู่':'ไม่ได้ต่อ ขายต่อได้ บิลจะส่งเองเมื่อเน็ตกลับมา');
+  if(on&&srv()){const t0=Date.now();try{const j=await rawGet(srv(),{action:'ping',shop:shopCode()}),ms=Date.now()-t0;add(ms>8000?'warn':'ok','เซิร์ฟเวอร์ร้าน','ตอบใน '+(ms/1000).toFixed(1)+' วินาที'+(ms>8000?' (ช้า ลองเปลี่ยนไวไฟ)':''));
+      if(j.now){const df=Math.round(Math.abs(Date.now()-j.now-ms/2)/60000);if(df>5)add('bad','เวลาในเครื่อง','คลาดไป '+df+' นาที ให้เปิด “ตั้งเวลาอัตโนมัติ” ในการตั้งค่าของเครื่อง')}}
+    catch(e){add('bad','เซิร์ฟเวอร์ร้าน','ติดต่อไม่ได้: '+e.message)}}
+  if(shopCode()){if(!devKey()&&on)await autoKey();add(devKey()?'ok':'bad','ยืนยันเครื่อง',devKey()?'ยืนยันแล้ว':'เครื่องนี้ยังไม่ได้ยืนยัน',devKey()?'':'keyAsk','ยืนยัน PIN')}
+  if(shopCode())add(licOk()?'ok':'bad','สิทธิ์ใช้งาน',licOk()?'ใช้งานได้':'หมดอายุหรือถูกระงับ',licOk()?'':'licRecheck','ตรวจใหม่');
+  const n=pendN();add(n?'warn':'ok','ข้อมูลรอส่ง',n?'ค้างอยู่ '+n+' รายการ':'ส่งครบแล้ว',n&&on?'diagSync':'','ส่งตอนนี้');
+  if(window._mainClash)add('bad','เครื่องหลัก','ซ้ำกับเครื่อง '+window._mainClash+' ต้องเหลือเครื่องเดียว','diagSub','ให้เครื่องนี้เป็นเครื่องรอง');
+  else if(S.settings.mainDevice)add('ok','เครื่องหลัก','เครื่องนี้เป็นเครื่องหลัก');
+  else add(S.lastMain?'ok':'warn','เครื่องหลัก',S.lastMain?'คือเครื่อง '+S.lastMain:'ยังไม่พบเครื่องหลัก','diagMain','ให้เครื่องนี้เป็นเครื่องหลัก');
+  const mb=storeMB();add(mb>7?'warn':'ok','พื้นที่ในเครื่อง','ใช้ไป '+mb.toFixed(1)+' MB',mb>7?'diagPurge':'','ลบบิลเก่าที่ส่งแล้ว');
+  add('info','เครื่องพิมพ์','ระบบตรวจเองไม่ได้ ให้ลองพิมพ์ 1 ใบ','testPrint','พิมพ์ทดสอบ');
+  if(on&&location.protocol==='https:')try{const h=await(await fetch('index.html?v='+Date.now(),{cache:'no-store'})).text(),m=h.match(/APPV='([\d.]+)'/);
+    if(m)add(m[1]===APPV?'ok':'warn','เวอร์ชันแอป',m[1]===APPV?APPV+' ล่าสุดแล้ว':'มีเวอร์ชันใหม่ '+m[1],m[1]===APPV?'':'diagUpdate','อัปเดตแอป')}catch(e){}
+  return R}
+A.diag=async()=>{modal(mh('🩺 ตรวจปัญหาเครื่องนี้')+'<div class="mb" id="dgb"><p class="lbl">กำลังตรวจ…</p></div>');
+  const R=await diagRun(),el=$('#dgb');if(!el)return;const bad=R.filter(x=>x.s==='bad'||x.s==='warn').length;
+  el.innerHTML=`<div class="note ${bad?'':'info'}" style="margin-bottom:10px"><b>${bad?'พบ '+bad+' เรื่องที่ควรดู':'ไม่พบปัญหา'}</b></div><div class="mlist">`+R.map(x=>`<div class="toggle"><span class="tt"><b>${{ok:'✅',warn:'⚠️',bad:'❌',info:'🖨'}[x.s]} ${esc(x.t)}</b><small>${esc(x.d)}</small></span>${x.a?`<button class="btn sm ${x.s==='ok'||x.s==='info'?'':'primary'}" data-a="${x.a}">${esc(x.l)}</button>`:''}</div>`).join('')+
+    `</div><p class="lbl">${esc(S.settings.device||'')} · รหัสร้าน ${esc(shopCode())} · แจ้งทีมงาน ${esc(KTN_TXT())}</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-a="diag">ตรวจอีกครั้ง</button>${shopCode()?'<button class="btn" data-a="histOpen">ย้อนการตั้งค่า</button>':''}</div>`};
+A.diagSync=async()=>{toast('กำลังส่ง…');await sync(true);A.diag()};
+A.diagMain=()=>askPerm('settings',()=>modal(mh('ให้เครื่องนี้เป็นเครื่องหลัก?')+`<div class="mb"><p>เมนูและราคา<b>ในเครื่องนี้</b>จะถูกส่งให้ทุกเครื่อง และต้องปิด “เครื่องหลัก” ที่เครื่องเดิม${S.lastMain?' ('+esc(S.lastMain)+')':''} ด้วย</p></div><div class="mf"><button class="btn" data-a="close">ยกเลิก</button><button class="btn primary" data-a="diagMainGo">ยืนยัน</button></div>`),'เปลี่ยนเครื่องหลัก');
+A.diagMainGo=async()=>{closeModal();await A.cfgFresh();S.settings.mainDevice=true;saveNow();updateRole();A.diag()};
+A.diagSub=()=>askPerm('settings',()=>{S.settings.mainDevice=false;window._mainClash=null;S.cfgVer='';saveNow();updateRole();sync(false);A.diag()},'เปลี่ยนเป็นเครื่องรอง');
+A.diagPurge=()=>askPerm('settings',()=>{const lim=Date.now()-60*864e5,n=S.orders.length;S.orders=S.orders.filter(o=>!(o.synced&&o.paidAt<lim));saveNow();toast('ลบบิลที่ส่งแล้วเกิน 60 วัน '+(n-S.orders.length)+' บิล');A.diag()},'ลบบิลเก่าที่ส่งแล้ว');
+A.diagUpdate=async()=>{saveNow();toast('กำลังอัปเดต…');try{const g=await navigator.serviceWorker.getRegistration();if(g)await g.update()}catch(e){}location.reload()};
+A.cfgFresh=async()=>{try{const j=await api('GET',{action:'getConfig',since:''});if(j.config)applyCfg(j.config,j.ver)}catch(e){toast(e.message)}};
+A.histOpen=()=>askPerm('settings',async()=>{modal(mh('ย้อนการตั้งค่า')+'<div class="mb" id="hsb"><p class="lbl">กำลังโหลด…</p></div>');
+  try{const j=await api('POST',null,{action:'cfgHistory'}),el=$('#hsb');if(!el)return;
+    el.innerHTML='<p class="lbl" style="margin-top:0">แต่ละรอบคือค่าที่ใช้อยู่ <b>ก่อน</b> การแก้ในเวลานั้น</p><div class="mlist">'+((j.list||[]).map(x=>`<div class="toggle"><span class="tt"><b>${dstr(+x.id)} ${tstr(+x.id)}</b><small>${esc(x.menu)} เมนู · จาก ${esc(x.device||'-')}</small></span><button class="btn sm" data-a="histAsk" data-id="${esc(x.id)}">ย้อน</button></div>`).join('')||'<p>ยังไม่มีประวัติ ระบบจะเริ่มเก็บเมื่อมีการแก้การตั้งค่า</p>')+'</div>'}
+  catch(e){const el=$('#hsb');if(el)el.innerHTML='<p>'+esc(e.message)+'</p>'}},'ย้อนการตั้งค่า');
+A.histAsk=el=>{const id=el.dataset.id;modal(mh('ยืนยันย้อนการตั้งค่า')+`<div class="mb"><p>เมนู ราคา โต๊ะ และการตั้งค่าร้าน จะกลับไปเป็นของก่อน <b>${dstr(+id)} ${tstr(+id)}</b> ทุกเครื่อง</p><p class="lbl">บิล ยอดขาย และ PIN ไม่เปลี่ยน · ถ้าย้อนผิดรอบ ย้อนกลับได้อีก</p></div><div class="mf"><button class="btn" data-a="close">ยกเลิก</button><button class="btn danger" data-a="histGo" data-id="${esc(id)}">ย้อนเลย</button></div>`)};
+A.histGo=async el=>{el.disabled=true;try{await api('POST',null,{action:'cfgRestore',id:el.dataset.id});await A.cfgFresh();closeModal();render();toast('ย้อนการตั้งค่าแล้ว เครื่องอื่นได้รับภายใน 1 นาที')}catch(e){el.disabled=false;toast(e.message)}};
 
 /* ================= SHIFTS ================= */
 const DENOMS=[1000,500,100,50,20,10,5,2,1,0.5,0.25];
@@ -1819,7 +1883,7 @@ A.qrTake=()=>{if(!srv())return toast('ต้องใส่ลิงก์ Web A
   const img=qrDataUrl(orderUrl(null,tk),600,true);
   modal(mh('QR สั่งกลับบ้าน (ใช้ได้ครั้งเดียว)')+`<div class="mb" style="text-align:center"><div class="qrbox" data-label="สั่งกลับบ้าน" data-sub="สแกนเพื่อสั่งอาหาร และชำระเงิน" style="margin:0 auto"><img src="${img}" style="width:min(70vw,360px);height:min(70vw,360px)" alt="QR"></div><div style="font-size:18px;font-weight:700;margin-top:8px">ให้ลูกค้าสแกนเพื่อสั่งอาหาร</div><div class="note info" style="margin-top:10px">QR นี้ใช้สั่งได้ 1 ครั้ง หลังลูกค้าส่งออเดอร์แล้วต้องกดสร้างใหม่สำหรับลูกค้าคนถัดไป</div></div><div class="mf"><button class="btn" data-a="qrTake">สร้าง QR ใหม่</button><button class="btn primary" data-a="qrTakePrint">พิมพ์ใบ QR (ให้ลูกค้าสแกน)</button></div>`);window._tkCur={img}};
 A.qrTakePrint=()=>{const c=window._tkCur;if(!c)return;
-  printHTML(`<div class="receipt" style="text-align:center"><div class="big">${esc(S.settings.shopName)}</div><div style="font-size:22px;font-weight:700;margin:6px 0">สั่งกลับบ้าน</div><img src="${c.img}" style="width:62mm;max-width:100%;height:auto" alt=""><div style="font-size:16px;font-weight:700">สแกนเพื่อสั่งอาหาร และชำระเงิน</div><div style="font-size:12px;margin-top:4px">QR นี้ใช้ได้ 1 ครั้ง · ${tstr(Date.now())}</div><div style="margin-top:8px;border-top:1px dashed #000;padding-top:6px;font-size:11px;line-height:1.5">สั่งอาหารผ่านระบบ <b style="font-size:14px">K-POS</b><br>ระบบโดย KTN BUSINESS SOLUTION CO.,LTD<br>สนใจใช้ระบบนี้ที่ร้านคุณ LINE: lin.ee/RmteuQA</div></div>`)};
+  printHTML(`<div class="receipt" style="text-align:center"><div class="big">${esc(S.settings.shopName)}</div><div style="font-size:22px;font-weight:700;margin:6px 0">สั่งกลับบ้าน</div><img src="${c.img}" style="width:62mm;max-width:100%;height:auto" alt=""><div style="font-size:16px;font-weight:700">สแกนเพื่อสั่งอาหาร และชำระเงิน</div><div style="font-size:12px;margin-top:4px">QR นี้ใช้ได้ 1 ครั้ง · ${tstr(Date.now())}</div><div style="margin-top:8px;border-top:1px dashed #000;padding-top:6px;font-size:11px;line-height:1.5">สั่งอาหารผ่านระบบ <b style="font-size:14px">K-POS</b><br>ระบบโดย KTN BUSINESS SOLUTION CO.,LTD<br>สนใจใช้ระบบนี้ที่ร้านคุณ ${esc(KTN_TXT())}</div></div>`)};
 A.qrTables=()=>{if(!srv())return toast('ต้องใส่ลิงก์ Web App ก่อน (ตั้งค่า › เชื่อมต่อ)');
   const list=S.tables.map(t=>({t,label:'โต๊ะ '+t.name}));
   const cards=list.map(x=>({label:x.label,img:qrDataUrl(orderUrl(x.t),480,true)}));
@@ -1827,7 +1891,7 @@ A.qrTables=()=>{if(!srv())return toast('ต้องใส่ลิงก์ Web
   const test=orderUrl(list[0]&&list[0].t);
   modal(mh('QR สั่งอาหาร ('+cards.length+')')+`<div class="mb"><div class="note info" style="margin-bottom:12px">ลิงก์ใน QR: <b style="word-break:break-all">${esc(orderUrl(null).split('?')[0])}</b><br>ก่อนพิมพ์ให้กด <a href="${esc(test)}" target="_blank" rel="noopener">เปิดทดสอบ</a> ต้องเห็นหน้าเมนูร้าน ถ้าขึ้น 404 แปลว่ายังไม่ได้อัปโหลด order.html ขึ้น GitHub</div><div class="optgrid" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr))">${cards.map(c=>`<div class="panel" style="text-align:center;padding:10px"><img src="${c.img}" alt="QR ${esc(c.label)}" style="width:100%;background:#fff;border-radius:8px"><b>${esc(c.label)}</b></div>`).join('')}</div></div>
     <div class="mf"><button class="btn primary" data-a="qrPrint">พิมพ์ทั้งหมด</button></div>`,'wide')};
-A.qrPrint=()=>printHTML((window._qrCards||[]).map(c=>`<div class="receipt" style="page-break-after:always;text-align:center"><div class="big">${esc(S.settings.shopName)}</div><div style="font-size:22px;font-weight:700;margin:6px 0">${esc(c.label)}</div><img src="${c.img}" style="width:62mm;height:62mm" alt=""><div>สแกนเพื่อดูเมนูและสั่งอาหาร</div><div style="margin-top:8px;border-top:1px dashed #000;padding-top:6px;font-size:11px;line-height:1.5">สั่งอาหารผ่านระบบ <b style="font-size:14px">K-POS</b><br>ระบบโดย KTN BUSINESS SOLUTION CO.,LTD<br>สนใจใช้ระบบนี้ที่ร้านคุณ LINE: lin.ee/RmteuQA</div></div>`).join(''));
+A.qrPrint=()=>printHTML((window._qrCards||[]).map(c=>`<div class="receipt" style="page-break-after:always;text-align:center"><div class="big">${esc(S.settings.shopName)}</div><div style="font-size:22px;font-weight:700;margin:6px 0">${esc(c.label)}</div><img src="${c.img}" style="width:62mm;height:62mm" alt=""><div>สแกนเพื่อดูเมนูและสั่งอาหาร</div><div style="margin-top:8px;border-top:1px dashed #000;padding-top:6px;font-size:11px;line-height:1.5">สั่งอาหารผ่านระบบ <b style="font-size:14px">K-POS</b><br>ระบบโดย KTN BUSINESS SOLUTION CO.,LTD<br>สนใจใช้ระบบนี้ที่ร้านคุณ ${esc(KTN_TXT())}</div></div>`).join(''));
 
 /* auto-push menu/tables for QR page & other devices */
 function cfgPayload(){const c=JSON.parse(JSON.stringify({users:S.users.filter(u=>u.id!=='__ktn'),settings:S.settings,pay:S.pay,cats:S.cats,menu:S.menu,zones:S.zones,tables:S.tables,decos:S.decos}));c.menu.forEach(m=>{m.img='';delete m.imgSrc});c.settings.qrImage='';delete c.settings.cover;delete c.settings.logo;delete c.settings.device;if(c.settings.qr&&c.settings.qr.pay===false)c.settings.promptpay='';return c}
@@ -1845,11 +1909,13 @@ async function autoPullCfg(){if(!srv()||!navigator.onLine)return;
   try{const j=await api('GET',{action:'getConfig',since:S.cfgVer||''});if(j.same||!j.config)return;
     const from=(j.config.meta||{}).device;
     if(SUP&&from&&from!==S.settings.device){applyCfg(j.config,j.ver);if(!S.users.some(u=>u.id==='__ktn'))S.users.unshift(supUser());toast('ร้านเพิ่งแก้การตั้งค่า ดึงมาให้แล้ว');return}
-    if(S.settings.mainDevice&&!SUP&&from&&from!==S.settings.device&&(j.config.meta||{}).support){applyCfg(j.config,j.ver);toast('KTN อัปเดตการตั้งค่าร้านให้แล้ว');return}
+    if(S.settings.mainDevice&&!SUP&&from&&from!==S.settings.device&&(j.config.meta||{}).support){applyCfg(j.config,j.ver);toast(from==='แอปเจ้าของร้าน'?'เจ้าของร้านแก้ข้อมูลจากมือถือ อัปเดตให้แล้ว':from==='ย้อนการตั้งค่า'?'ย้อนการตั้งค่าแล้ว':'KTN อัปเดตการตั้งค่าร้านให้แล้ว');return}
     if(S.settings.mainDevice){if(from&&from!==S.settings.device){window._mainClash=from;updateRole()}else{window._mainClash=null;updateRole()}if(from&&from!==S.settings.device&&!cfgWarned){cfgWarned=true;toast('เครื่อง '+from+' ก็ตั้งเป็นเครื่องหลักอยู่ ให้ปิด "เครื่องหลัก" เหลือเครื่องเดียว')}S.cfgVer=j.ver;return}
     applyCfg(j.config,j.ver);toast('อัปเดตเมนูจากเครื่องหลักแล้ว')}catch(e){}}
 async function autoPushCfg(){if(!S.settings.mainDevice||!srv()||!navigator.onLine)return;const c=cfgPayload();const h=strHash(JSON.stringify(c));if(h===S.cfgHash)return;
-  try{c.meta={device:S.settings.device,at:Date.now(),support:!!SUP};await api('POST',null,{action:'saveConfig',config:c});S.cfgHash=h;S.cfgVer='';saveNow()}catch(e){}}
+  try{c.meta={device:S.settings.device,at:Date.now(),support:!!SUP};const q={action:'saveConfig',config:c};if(S.cfgVer)q.base=S.cfgVer;
+    const j=await api('POST',null,q);S.cfgHash=h;
+    if(j.merged||j.conflict){S.cfgVer='';saveNow();await autoPullCfg()}else{S.cfgVer=j.ver||'';saveNow()}}catch(e){}}
 
 /* ================= v3: MEMBERS ================= */
 function mset(){return S.settings.member||{}}
@@ -1977,7 +2043,7 @@ $('#fileImg').addEventListener('change',e=>{const f=e.target.files[0];e.target.v
     const url=c.toDataURL('image/jpeg',imgTarget==='qr'?.9:imgTarget==='cover'?.68:.8);
     if(imgTarget==='cover'||imgTarget==='logo'){S.settings[imgTarget]=url;save();setShop();toast('ตั้งรูปแล้ว · กด 💾 บันทึกทั้งหมด เพื่อส่งขึ้นหน้าลูกค้า')}
     else if(imgTarget==='qr'){S.settings.qrImage=url;save();setPay()}else{menuDraft.img=url;menuDraft.imgSrc='own';const el=$('#mimg');el.style.backgroundImage=`url('${url}')`;el.textContent=''}};img.src=rd.result};rd.readAsDataURL(f)});
-$('#fileJson').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const rd=new FileReader();rd.onload=()=>{try{const d=JSON.parse(rd.result);if(!d.settings||!d.menu)throw 0;S=d;saveNow();render();toast('กู้คืนข้อมูลแล้ว')}catch(err){toast('ไฟล์ไม่ถูกต้อง เลือกไฟล์ .json ที่ได้จากปุ่มสำรองข้อมูล')}};rd.readAsText(f)});
+$('#fileJson').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const rd=new FileReader();rd.onload=()=>{try{const d=JSON.parse(rd.result);if(!d.settings||!d.menu)throw 0;d.key=S.key;S=d;S.cfgHash='';saveNow();render();toast('กู้คืนข้อมูลแล้ว')}catch(err){toast('ไฟล์ไม่ถูกต้อง เลือกไฟล์ .json ที่ได้จากปุ่มสำรองข้อมูล')}};rd.readAsText(f)});
 window.addEventListener('online',()=>{updateSync();sync(false)});
 window.addEventListener('offline',updateSync);
 setInterval(()=>{sync(false);if(qrOn()&&!qrT)pollQr();if(view==='tables'&&!$('#modalRoot').innerHTML)renderTables()},60000);
@@ -1998,13 +2064,16 @@ function sellBlocked(){if(licOk())return false;
   modal(mh('หมดอายุการใช้งาน')+`<div class="mb"><p>ร้าน <b>${esc(S.lic.name||'')}</b> (${esc(S.lic.code)}) ${S.lic.state==='suspended'?'ถูกระงับการใช้งาน':'หมดอายุแล้ว'} — ยังดูรายงานและบิลเก่าได้ แต่เปิดบิลขายใหม่ไม่ได้</p><p class="lbl">ต่ออายุแล้วระบบเปิดใช้ทันที จากนั้นกด “ตรวจสอบสิทธิ์ใหม่”</p></div><div class="mf"><button class="btn" data-a="licRecheck">ตรวจสอบสิทธิ์ใหม่</button><a class="btn primary" href="${esc(renewUrl())}" target="_blank" rel="noopener">ต่ออายุ</a></div>`);return true}
 async function kcGet(params){const r=await fetch(KC+(KC.includes('?')?'&':'?')+new URLSearchParams(params));const j=await r.json();if(j.error)throw new Error(j.error);return j}
 async function licCheck(force){if(!licOn()||!shopCode()||!navigator.onLine)return;
-  if(!force&&Date.now()-(S.lic.checkedAt||0)<6*3600000)return renderLicBar();
+  if(!force&&Date.now()-(S.lic.checkedAt||0)<3600000)return renderLicBar();
   try{const j=await kcGet({action:'license',code:shopCode(),app:'pos',device:S.settings.device});S.lic={...S.lic,...j,checkedAt:Date.now()};saveNow()}
   catch(e){if(force)toast('ตรวจสิทธิ์ไม่สำเร็จ: '+e.message)}
   renderLicBar()}
 function renderLicBar(){const kn=$('#kfcNav');if(kn)kn.hidden=!shopCode();const el=$('#licBar');if(!el)return;const l=S.lic;
   if(!licOn()||!l||!l.code){el.hidden=true;return}
   if(SUP){el.hidden=false;el.className='licbar bad';el.innerHTML=`<span>🛠 โหมดช่วยเหลือร้าน <b>${esc(l.name||l.code)}</b> (${esc(l.code)}) · แก้แล้วเครื่องร้านได้รับภายใน 1 นาที · บิลที่ขายจากที่นี่เป็นของเครื่อง “KTN-ช่วยเหลือ”</span><button class="btn sm" data-a="supPush">ส่งการตั้งค่าตอนนี้</button>`;return}
+  if(S.keyNeed){el.hidden=false;el.className='licbar bad';el.innerHTML='<span>เครื่องนี้ยังไม่ได้ยืนยัน บิลเก็บไว้ในเครื่องและยังไม่ถูกส่ง</span><button class="btn sm primary" data-a="keyAsk">ยืนยัน PIN</button>';return}
+  const nw=window.KTN_NEWS&&window.KTN_NEWS();
+  if(nw&&licOk()&&S.newsSeen!==nw.at){el.hidden=false;el.className='licbar';el.innerHTML=`<span style="white-space:pre-line">📣 ${esc(nw.text)}</span><button class="btn sm" data-a="newsOk">รับทราบ</button>`;return}
   const dl=l.daysLeft,gl=Math.ceil(((l.graceUntil||0)-Date.now())/86400000);let msg='',bad=false;
   if(!licOk()){msg=l.state==='suspended'?'ร้านนี้ถูกระงับการใช้งาน ติดต่อ KTN':'หมดอายุการใช้งานแล้ว — เปิดบิลขายใหม่ไม่ได้';bad=true}
   else if(Date.now()>(l.expiry||0)){msg='หมดอายุแล้ว ใช้ต่อได้อีก '+Math.max(gl,0)+' วัน กรุณาต่ออายุ';bad=true}
@@ -2013,6 +2082,8 @@ function renderLicBar(){const kn=$('#kfcNav');if(kn)kn.hidden=!shopCode();const 
   if(!msg){el.hidden=true;return}
   el.hidden=false;el.className='licbar'+(bad?' bad':'');
   el.innerHTML=`<span>${esc(msg)}</span><a class="btn sm ${bad?'primary':''}" href="${esc(renewUrl())}" target="_blank" rel="noopener">ต่ออายุ / ซื้อแพ็กเกจ</a>`}
+A.newsOk=()=>{const n=window.KTN_NEWS();if(n)S.newsSeen=n.at;saveNow();renderLicBar()};
+window.onKtnContact=()=>renderLicBar();
 function licSettingsHTML(){const l=S.lic||{};if(!l.code)return '';
   const st={trial:'ทดลองใช้',active:'ใช้งานอยู่',grace:'เกินกำหนด (ช่วงผ่อนผัน)',expired:'หมดอายุ',suspended:'ถูกระงับ'}[l.state]||'-';
   return `<div class="sect"><h3>ร้านของคุณ (K-POS)</h3></div>
@@ -2020,14 +2091,17 @@ function licSettingsHTML(){const l=S.lic||{};if(!l.code)return '';
   <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-a="licRecheck">ตรวจสอบสิทธิ์ใหม่</button><a class="btn accent" href="${esc(renewUrl())}" target="_blank" rel="noopener">ต่ออายุ / ซื้อแพ็กเกจ</a>${can('owner')?'<button class="btn danger" data-a="licLogout">ออกจากร้านนี้</button>':''}</div></div>`}
 A.licRecheck=async()=>{await licCheck(true);closeModal();if(licOk())toast('ตรวจสิทธิ์แล้ว: '+(S.lic.plan||S.lic.state));if(view==='settings')render()};
 A.licLogout=()=>modal(mh('ออกจากร้านนี้?')+`<div class="mb"><p>เครื่องนี้จะกลับไปหน้าใส่รหัสร้าน บิลที่ยังไม่ซิงก์ควรซิงก์ก่อน</p></div><div class="mf"><button class="btn" data-a="close">ยกเลิก</button><button class="btn danger" data-a="licLogoutGo">ออก</button></div>`);
-A.licLogoutGo=()=>{S.lic=null;S.session=null;try{localStorage.removeItem('kpos-code')}catch(e){}saveNow();closeModal();render()};
+A.licLogoutGo=()=>{S.key=null;S.keyNeed=false;S.lic=null;S.session=null;try{localStorage.removeItem('kpos-code')}catch(e){}saveNow();closeModal();render()};
 let actStage='code',actMsg='',actBusy=false,actNewLic=null,actKeep=false;
 function actPrefill(){try{return (new URLSearchParams(location.search).get('shop')||localStorage.getItem('kpos-code')||'').toUpperCase()}catch(e){return ''}}
-function actHTML(){const foot='<div class="lv">ระบบโดย KTN BUSINESS SOLUTION CO.,LTD · LINE: lin.ee/RmteuQA</div>';
+function actHTML(){const foot='<div class="lv">ระบบโดย KTN BUSINESS SOLUTION CO.,LTD · '+esc(KTN_TXT())+'</div>';
   if(actStage==='pin')return `<div class="lk act"><h1>ตั้งค่าร้านใหม่</h1><div class="sub"><b>${esc(actNewLic.name)}</b>${actNewLic.branch?' · '+esc(actNewLic.branch):''}<br>เครื่องนี้จะเป็น<b>เครื่องหลัก</b> ตั้ง PIN เจ้าของร้าน (4–6 ตัวเลข) ไว้ใช้เข้าระบบ</div>
     <input id="actPin" inputmode="numeric" maxlength="6" placeholder="PIN เจ้าของ" autocomplete="off">
     <input id="actPin2" inputmode="numeric" maxlength="6" placeholder="ยืนยัน PIN อีกครั้ง" autocomplete="off">
     <div class="err">${esc(actMsg)}</div><button class="paybtn" data-a="actPinGo">เริ่มใช้งาน</button></div>${foot}`;
+  if(actStage==='verify')return `<div class="lk act"><h1>${esc(actNewLic.name)}</h1><div class="sub">ร้านนี้เปิดใช้งานอยู่แล้ว ใส่ PIN ของพนักงานหรือเจ้าของร้าน 1 ครั้งเพื่อเพิ่มเครื่องนี้</div>
+    <input id="actVPin" type="password" inputmode="numeric" maxlength="6" placeholder="PIN" autocomplete="off">
+    <div class="err">${esc(actMsg)}</div><button class="paybtn" data-a="actVerify" ${actBusy?'disabled':''}>${actBusy?'กำลังตรวจสอบ…':'เพิ่มเครื่องนี้'}</button><button class="btn" data-a="actBack" style="color:#7a1616">ย้อนกลับ</button></div>${foot}`;
   return `<div class="lk act"><svg width="110" height="110" viewBox="0 0 512 512" style="border-radius:22%;display:block;margin:0 auto"><rect width="512" height="512" fill="#D62828"/><text x="256" y="300" font-family="Kanit,Prompt,sans-serif" font-weight="900" font-size="260" fill="#fff" text-anchor="middle">K</text><rect x="166" y="330" width="180" height="22" rx="11" fill="#F77F00"/><text x="256" y="420" font-family="Kanit,Prompt,sans-serif" font-weight="900" font-size="78" letter-spacing="10" fill="#fff" text-anchor="middle">POS</text></svg><h1>K-POS</h1><div class="sub">ระบบขายหน้าร้านอาหาร ใช้ได้ทั้งออนไลน์และออฟไลน์</div>
     <input id="actCode" maxlength="8" placeholder="รหัสร้าน เช่น KAB12C" value="${esc(actPrefill())}" autocomplete="off" autocapitalize="characters">
     <div class="err">${esc(actMsg)}</div>
@@ -2040,15 +2114,25 @@ A.actGo=async()=>{const code=String(($('#actCode')||{}).value||'').toUpperCase()
   actBusy=true;actMsg='';renderLock();
   try{const lic=await kcGet({action:'license',code,app:'pos',device:S.settings.device});lic.checkedAt=Date.now();
     try{localStorage.setItem('kpos-code',lic.code)}catch(e){}
-    const prev=S.lic;S.lic=lic;let cfg=null;
+    const prev=S.lic;S.lic=lic;
+    if(!devKey()){let a;try{const own=!S.demo&&S.users.find(u=>u.role==='owner'&&u.pin);
+        a=await authKey(own?{h:await pinHash(own.pin)}:{})}catch(e){a=/PIN/.test(e.message)?{need:'pin'}:null;if(!a){S.lic=prev;throw e}}
+      if(a.need==='pin'){S.lic=prev;actNewLic=lic;actStage='verify';actBusy=false;return renderLock()}}
+    await actLink(lic,prev);
+  }catch(e){actBusy=false;actMsg=e.message;renderLock()}};
+A.actBack=()=>{actStage='code';actMsg='';renderLock()};
+A.actVerify=async()=>{const p=String(($('#actVPin')||{}).value||'').trim();if(!/^\d{4,6}$/.test(p)){actMsg='PIN เป็นตัวเลข 4–6 หลัก';return renderLock()}
+  const prev=S.lic;actBusy=true;actMsg='';S.lic=actNewLic;
+  try{const h=await pinHash(p);renderLicBar();await authKey({h});await actLink(actNewLic,prev);if(actStage==='verify')actStage='code'}
+  catch(e){S.lic=prev;actBusy=false;actMsg=e.message;renderLock()}};
+async function actLink(lic,prev){let cfg=null;
     try{const j=await api('GET',{action:'getConfig',since:''});cfg=j&&!j.same&&j.config?j:null}catch(e){S.lic=prev;throw new Error('ต่อเซิร์ฟเวอร์ร้านไม่ได้: '+e.message)}
     if(cfg){ const wasDemo=S.demo; if(wasDemo){blankShop(lic,false);S.settings.mainDevice=false} applyCfg(cfg.config,cfg.ver); actBusy=false;
       if(wasDemo)S.session=null;
       if(wasDemo&&!(cfg.config.users||[]).length){actNewLic=lic;actKeep=true;actStage='pin';saveNow();return renderLock()}
       saveNow(); render(); toast('เชื่อมร้าน '+lic.name+' แล้ว ใส่ PIN เพื่อเข้าใช้'); licCheck(false); return }
     if(!S.demo){S.settings.mainDevice=true;S.settings.shopName=S.settings.shopName||lic.name;S.cfgHash='';actBusy=false;saveNow();render();sync(false);toast('เชื่อมร้าน '+lic.name+' แล้ว');return}
-    S.lic=prev;actNewLic=lic;actKeep=false;actStage='pin';actBusy=false;renderLock();
-  }catch(e){actBusy=false;actMsg=e.message;renderLock()}};
+    S.lic=prev;actNewLic=lic;actKeep=false;actStage='pin';actBusy=false;renderLock()}
 A.actPinGo=()=>{const a=String(($('#actPin')||{}).value||'').replace(/\D/g,''),b=String(($('#actPin2')||{}).value||'').replace(/\D/g,'');
   if(a.length<4){actMsg='PIN ต้องมี 4–6 ตัวเลข';return renderLock()}
   if(a!==b){actMsg='PIN สองช่องไม่ตรงกัน';return renderLock()}
@@ -2056,8 +2140,8 @@ A.actPinGo=()=>{const a=String(($('#actPin')||{}).value||'').replace(/\D/g,''),b
   if(!actKeep)blankShop(actNewLic,true);S.lic=actNewLic;S.users=[{id:uid(),name:'เจ้าของร้าน',role:'owner',pin:a}];
   const u=S.users[0];S.session={uid:u.id,at:Date.now()};lastAct=Date.now();actStage='code';actMsg='';
   S.cfgHash='';saveNow();view='settings';render();sync(false);if(!actKeep)setupGuide();actKeep=false};
-function blankShop(lic,main){const d=defaults(),keep={device:S.settings.device,uiScale:S.settings.uiScale,paper:S.settings.paper};
-  S={...d,lic,users:S.users};S.demo=false;S.menu=[];S.tables=[];S.decos=[];S.zones=d.zones;S.cats=[{id:'c1',name:'อาหาร'},{id:'c2',name:'เครื่องดื่ม'}];S.orders=[];S.shifts=[];S.shift=null;S.members=[];
+function blankShop(lic,main){const key0=S.key;const d=defaults(),keep={device:S.settings.device,uiScale:S.settings.uiScale,paper:S.settings.paper};
+  S={...d,lic,users:S.users,key:key0};S.demo=false;S.menu=[];S.tables=[];S.decos=[];S.zones=d.zones;S.cats=[{id:'c1',name:'อาหาร'},{id:'c2',name:'เครื่องดื่ม'}];S.orders=[];S.shifts=[];S.shift=null;S.members=[];
   S.settings={...d.settings,...keep,shopName:lic.name||'',branch:lic.branch||'',mainDevice:!!main}}
 function setupGuide(){const l=S.lic||{};
   modal(mh('ยินดีต้อนรับสู่ K-POS')+`<div class="mb"><p>ร้าน <b>${esc(l.name||'')}</b> รหัสร้าน <b style="letter-spacing:2px">${esc(l.code||'')}</b> (จดไว้ ใช้เพิ่มเครื่องที่สอง)</p>

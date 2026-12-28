@@ -121,7 +121,7 @@ input[type=text],input[type=tel],textarea{width:100%;border:1px solid var(--line
   </nav>
   <div class="sbox" id="sbox" hidden><input type="text" id="q" autocomplete="off"></div>
   <main id="list"></main>
-  <div class="vendor">สั่งอาหารผ่านระบบ <b>K-POS</b><br>ระบบโดย KTN BUSINESS SOLUTION CO.,LTD · LINE: lin.ee/RmteuQA</div>
+  <div class="vendor">สั่งอาหารผ่านระบบ <b>K-POS</b><br>ระบบโดย KTN BUSINESS SOLUTION CO.,LTD · LINE: <span id="ktnLine">lin.ee/RmteuQA</span></div>
 </div>
 <div class="bar" id="bar" hidden><button class="big" id="cartBtn"><span><span class="n num" id="cartN">0</span><span data-t="viewCart"></span></span><span class="num" id="cartT"></span></button></div>
 <div id="sheet"></div>
@@ -308,7 +308,7 @@ $('#srchBtn').onclick=()=>{const b=$('#sbox');b.hidden=!b.hidden;if(!b.hidden)$(
 $('#q').addEventListener('input',e=>{query=e.target.value;active='';render()});
 applyLang();keep();
 (async()=>{if(!API){$('#shop').textContent=t('badLink');$('#list').innerHTML=`<div class="empty">${t('rescan')}</div>`;return}
-  try{const j=await get({action:'publicMenu'});M=j.menu;
+  try{const j=await get({action:'publicMenu'});M=j.menu;if(M.support&&$('#ktnLine'))$('#ktnLine').textContent=M.support.replace(/^https?:\/\//,'');
     {const th=M.theme&&M.theme.unlocked?M.theme:{};document.documentElement.style.setProperty('--brand',th.brand||'#0F5A48');document.documentElement.style.setProperty('--accent',th.accent||'#E3A21A')}
     document.title=M.shopName+' · '+t('title');$('#shop').textContent=M.shopName;$('#branch').textContent=M.branch||'';
     const lg=$('#logo');lg.textContent=(M.shopName||'K').trim().slice(0,1);
