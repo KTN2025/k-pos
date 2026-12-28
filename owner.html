@@ -34,6 +34,7 @@ main{padding:14px 14px calc(30px + env(safe-area-inset-bottom));max-width:720px;
 .login input{width:100%;font:inherit;font-size:26px;text-align:center;padding:10px;border:1px solid var(--line);border-radius:12px;margin:10px 0;letter-spacing:6px}
 .login button,.btn{width:100%;border:0;border-radius:12px;background:var(--brand);color:#fff;font:inherit;font-size:17px;padding:12px}
 footer{text-align:center;color:var(--muted);font-size:12px;padding:14px}
+.err:empty{display:none}.tabs button{white-space:nowrap;font-size:14px;padding-left:4px;padding-right:4px}
 </style>
 </head>
 <body>
@@ -48,12 +49,16 @@ var SRV=window.K_POS_SERVER||'';
 var q=new URLSearchParams(location.search);
 var LS={get:function(k){try{return localStorage.getItem(k)}catch(e){return null}},set:function(k,v){try{localStorage.setItem(k,v)}catch(e){}},del:function(k){try{localStorage.removeItem(k)}catch(e){}}};
 var shop=(q.get('shop')||LS.get('kpos-owner-shop')||'').toUpperCase();
-var CFG=null,tab='sum',days=1,SUM=null,TB={},tbAt=0,timer=null,authed=false,AUTH=null,DAYS=120;
+var CFG=null,tab='sum',days=1,SUM=null,TB={},tbAt=0,timer=null,authed=false,AUTH=null,DAYS=120,KEY='',NEEDKEY={getConfig:1,summary:1};
+function setKey(k,h){KEY=k;if(h)HASH=h;if(AUTH){AUTH.key=KEY;AUTH.h=HASH;saveAuth()}}
+async function auth(){var j=await post({action:'auth',owner:1,h:HASH});setKey(j.key)}
+function relogin(m){LS.del('kpos-owner-auth');AUTH=null;KEY='';HASH='';authed=false;clearInterval(timer);loginView(m)}
 function loadAuth(){try{var a=JSON.parse(LS.get('kpos-owner-auth')||'null');if(a&&a.h&&a.exp>Date.now()&&(!shop||a.shop===shop)){shop=shop||a.shop;return a}}catch(e){}return null}
 async function sha(t){try{var b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return Array.from(new Uint8Array(b)).map(function(x){return ('0'+x.toString(16)).slice(-2)}).join('')}catch(e){var h=5381;for(var i=0;i<t.length;i++)h=((h<<5)+h+t.charCodeAt(i))|0;return 'x'+h}}
 function saveAuth(){if(AUTH){AUTH.exp=Date.now()+DAYS*864e5;LS.set('kpos-owner-auth',JSON.stringify(AUTH))}}
 async function get(p){
   var u=SRV+(SRV.indexOf('?')>=0?'&':'?')+new URLSearchParams(Object.assign({shop:shop},p));
+  if(KEY&&NEEDKEY[p.action])return post(Object.assign({read:1},p));
   var r=await fetch(u),j=await r.json();if(j.error)throw new Error(j.error);return j}
 function loginView(msg){
   $('#app').innerHTML='<div class="login"><h2 style="margin:0">K-POS เจ้าของร้าน</h2><p class="muted">ดูยอดขายและสถานะโต๊ะ</p>'+
@@ -66,25 +71,23 @@ async function login(){
   var sc=$('#sc').value.trim().toUpperCase(),pin=$('#pin').value.trim();
   if(!sc||!pin){loginView('กรอกรหัสร้านและ PIN');return}
   shop=sc;$('#go').textContent='กำลังตรวจสอบ…';
-  try{var j=await get({action:'getConfig'});if(!j.config)throw new Error('ไม่พบข้อมูลร้านนี้');
-    var o=(j.config.users||[]).filter(function(u){return u.role==='owner'&&String(u.pin)===pin})[0];
-    if(!o){loginView('PIN ไม่ถูกต้อง หรือไม่ใช่เจ้าของร้าน');return}
-    CFG=j.config;LS.set('kpos-owner-shop',shop);
-    HASH=await sha(shop+':'+pin);
-    if($('#rem').checked){AUTH={shop:shop,h:HASH};saveAuth()}else{AUTH=null;LS.del('kpos-owner-auth')}
+  try{HASH=await sha(shop+':'+pin);KEY='';AUTH=null;
+    await auth();LS.set('kpos-owner-shop',shop);
+    if($('#rem').checked){AUTH={shop:shop,h:HASH,key:KEY};saveAuth()}else LS.del('kpos-owner-auth');
+    CFG=null;
     authed=true;start()}
   catch(e){loginView('เข้าไม่ได้: '+e.message)}}
-function logout(){if(PUSH.sub&&HASH)post({action:'pushOff',sub:PUSH.sub}).catch(function(){});PUSH={};HASH='';LS.del('kpos-owner-auth');LS.del('kpos-owner-ok');AUTH=null;authed=false;clearInterval(timer);loginView('')}
+function logout(){if(PUSH.sub&&HASH)post({action:'pushOff',sub:PUSH.sub}).catch(function(){});PUSH={};HASH='';KEY='';LS.del('kpos-owner-auth');LS.del('kpos-owner-ok');AUTH=null;authed=false;clearInterval(timer);loginView('')}
 function shell(){
   var nm=(CFG&&CFG.settings&&CFG.settings.shopName)||shop;
   $('#app').innerHTML='<header><h1>'+esc(nm)+'</h1><small id="upd">กำลังโหลด…</small> <small style="float:right;cursor:pointer" id="out">ออก</small>'+
-  '<div class="tabs"><button data-t="sum">ภาพรวม</button><button data-t="tbl">โต๊ะ</button><button data-t="ntf">🔔 แจ้งเตือน</button></div></header><main id="main"></main><footer>ระบบโดย KTN BUSINESS SOLUTION CO.,LTD</footer>';
+  '<div class="tabs"><button data-t="sum">ภาพรวม</button><button data-t="tbl">โต๊ะ</button><button data-t="edt">✏️ แก้ไข</button><button data-t="ntf">🔔 แจ้งเตือน</button></div></header><div id="news"></div><main id="main"></main><footer>ระบบโดย KTN BUSINESS SOLUTION CO.,LTD<br>'+esc(window.KTN_TXT?window.KTN_TXT():'')+'</footer>';
   $('#out').onclick=logout;
-  document.querySelectorAll('.tabs button').forEach(function(b){b.onclick=function(){tab=b.dataset.t;paint();if(tab==='tbl')loadTables();else if(tab==='sum')loadSum();else loadPush()}});
-}
+  document.querySelectorAll('.tabs button').forEach(function(b){b.onclick=function(){tab=b.dataset.t;paint();if(tab==='tbl')loadTables();else if(tab==='sum')loadSum();else if(tab==='edt')loadEdit();else loadPush()}});
+  newsBar()}
 function paint(){
   document.querySelectorAll('.tabs button').forEach(function(b){b.classList.toggle('on',b.dataset.t===tab)});
-  if(tab==='sum')paintSum();else if(tab==='tbl')paintTbl();else paintPush()}
+  if(tab==='sum')paintSum();else if(tab==='tbl')paintTbl();else if(tab==='edt')paintEdit();else paintPush()}
 async function loadSum(){
   try{SUM=await get({action:'summary',days:days});stamp()}catch(e){SUM={err:e.message}}
   if(tab==='sum')paintSum()}
@@ -130,9 +133,61 @@ function tableModal(id){
     '<div class="row"><b>รวม</b><b>฿'+fmt(b.total)+'</b></div>'+(b.updatedAt?'<p class="muted">อัปเดตล่าสุด '+since(b.updatedAt)+'ที่แล้ว</p>':'')}
   var m=document.createElement('div');m.className='modal';m.innerHTML='<div>'+h+'<button class="btn" style="margin-top:12px">ปิด</button></div>';
   m.onclick=function(e){if(e.target===m||e.target.className==='btn')m.remove()};document.body.appendChild(m)}
+/* ===== ประกาศจาก KTN ===== */
+function newsBar(){var n=window.KTN_NEWS&&window.KTN_NEWS(),el=$('#news');if(!el)return;
+  if(!n||LS.get('kpos-owner-news')===String(n.at)){el.innerHTML='';return}
+  el.innerHTML='<div class="panel" style="margin:12px 16px 0"><div style="white-space:pre-line">📣 '+esc(n.text)+'</div><button class="btn" id="nok" style="margin-top:10px">รับทราบ</button></div>';
+  $('#nok').onclick=function(){LS.set('kpos-owner-news',String(n.at));newsBar()}}
+window.onKtnContact=newsBar;
+/* ===== แก้ไขข้อมูลร้านจากมือถือ ===== */
+var ES='menu',EQ='',EM='',RN={owner:'เจ้าของ',manager:'ผู้จัดการ',staff:'พนักงาน'};
+async function loadEdit(){try{var j=await get({action:'getConfig'});if(j.config)CFG=j.config;EM=''}catch(e){EM=e.message}if(tab==='edt'&&authed&&!document.querySelector('.modal'))paintEdit()}
+async function edit(x,extra){var j=await post(Object.assign({action:'ownerEdit',edit:x},extra||{}));
+  if(j.logout){relogin('บัญชีนี้ไม่ใช่เจ้าของแล้ว');return}
+  if(j.key)setKey(j.key,j.h);CFG=j.config;EM='บันทึกแล้ว · เครื่องที่ร้านได้รับภายใน 1–2 นาที';if(tab==='edt')paintEdit()}
+function mList(){var c=CFG||{},s=EQ.trim().toLowerCase(),h='';
+  (c.cats||[]).concat([{id:null,name:'ไม่มีหมวด'}]).forEach(function(k){
+    var ms=(c.menu||[]).filter(function(m){var has=(c.cats||[]).some(function(x){return x.id===m.cat});return (k.id===null?!has:m.cat===k.id)&&(!s||String(m.name).toLowerCase().indexOf(s)>=0)});
+    if(!ms.length)return;
+    h+='<div class="panel"><h3>'+esc(k.name)+'</h3>'+ms.map(function(m){return '<div class="row" style="align-items:center;gap:10px"><button data-m="'+esc(m.id)+'" style="flex:1;min-width:0;text-align:left;border:0;background:none;font:inherit;color:inherit;padding:6px 0"><b>'+esc(m.name)+'</b><br><small class="muted">฿'+Number(m.price||0).toLocaleString('th-TH')+(m.on?'':' · ซ่อนอยู่')+' · แตะเพื่อแก้</small></button><button data-o="'+esc(m.id)+'" style="border:0;border-radius:18px;padding:9px 14px;font:inherit;font-weight:700;background:'+(m.out?'#F8E1DC;color:#a8281b':'#DCEDE6;color:#0F5A48')+'">'+(m.out?'หมด':'มีขาย')+'</button></div>'}).join('')+'</div>'});
+  return h||'<p class="muted">ไม่พบเมนู</p>'}
+function bindList(){
+  document.querySelectorAll('[data-m]').forEach(function(b){b.onclick=function(){menuModal(b.dataset.m)}});
+  document.querySelectorAll('[data-o]').forEach(function(b){b.onclick=async function(){var m=CFG.menu.filter(function(x){return x.id===b.dataset.o})[0];b.disabled=true;b.textContent='…';
+    try{await edit({op:'menu',id:m.id,out:!m.out})}catch(e){EM=e.message;if(tab==='edt'&&authed)paintEdit()}}})}
+function paintEdit(){
+  if(!$('#main'))return;
+  var h='<div class="seg">'+[['menu','เมนู'],['users','พนักงาน'],['shop','ใบเสร็จ']].map(function(x){return '<button data-e="'+x[0]+'" class="'+(ES===x[0]?'on':'')+'">'+x[1]+'</button>'}).join('')+'</div>'+(EM?'<p class="muted">'+esc(EM)+'</p>':'');
+  if(!CFG)h+='<p class="muted">กำลังโหลด…</p>';
+  else if(ES==='menu')h+='<input id="eq" placeholder="ค้นหาเมนู" value="'+esc(EQ)+'" style="'+INP+'"><div id="el">'+mList()+'</div>';
+  else if(ES==='users')h+='<div class="panel"><h3>พนักงานและ PIN</h3>'+(CFG.users||[]).map(function(u){return '<button class="row" data-u="'+esc(u.id)+'" style="width:100%;border-left:0;border-right:0;border-top:0;background:none;font:inherit;color:inherit"><b>'+esc(u.name)+'</b><span class="muted">'+(RN[u.role]||'')+' ›</span></button>'}).join('')+'</div><button class="btn" id="unew" style="margin-top:12px">+ เพิ่มพนักงาน</button><p class="muted">เพื่อความปลอดภัย จะไม่แสดง PIN เดิม ถ้าลืมให้ตั้งใหม่</p>';
+  else h+='<div class="panel"><h3>ข้อความท้ายใบเสร็จ</h3><textarea id="ft" maxlength="200" rows="3" style="'+INP+'">'+esc((CFG.settings||{}).receiptFooter||'')+'</textarea><button class="btn" id="ftb">บันทึก</button></div>';
+  $('#main').innerHTML=h;bindList();
+  document.querySelectorAll('[data-e]').forEach(function(b){b.onclick=function(){ES=b.dataset.e;EM='';paintEdit()}});
+  if($('#eq'))$('#eq').oninput=function(){EQ=this.value;$('#el').innerHTML=mList();bindList()};
+  document.querySelectorAll('[data-u]').forEach(function(b){b.onclick=function(){userModal(CFG.users.filter(function(u){return u.id===b.dataset.u})[0])}});
+  if($('#unew'))$('#unew').onclick=function(){userModal(null)};
+  if($('#ftb'))$('#ftb').onclick=async function(){this.disabled=true;this.textContent='กำลังบันทึก…';try{await edit({op:'footer',text:$('#ft').value})}catch(e){EM=e.message;if(authed)paintEdit()}}}
+var INP='width:100%;box-sizing:border-box;font:inherit;font-size:17px;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:transparent;color:inherit;margin:6px 0 10px';
+function box(h){var m=document.createElement('div');m.className='modal';m.innerHTML='<div>'+h+'<div class="err" data-err></div><button class="btn" data-ok style="margin-top:8px">บันทึก</button><button class="btn" data-no style="margin-top:8px;background:#6b6b6b">ยกเลิก</button></div>';
+  m.querySelector('[data-no]').onclick=function(){m.remove()};document.body.appendChild(m);return m}
+function run(m,b,f){b.disabled=true;var t=b.textContent;b.textContent='กำลังบันทึก…';f().then(function(){m.remove()}).catch(function(e){if(!authed){m.remove();return}b.disabled=false;b.textContent=t;m.querySelector('[data-err]').textContent=e.message})}
+function menuModal(id){var x=CFG.menu.filter(function(m){return m.id===id})[0];
+  var m=box('<h3 style="margin:0 0 8px">'+esc(x.name)+'</h3><label>ราคาขาย (บาท)<input data-p type="number" inputmode="decimal" min="0" value="'+esc(x.price)+'" style="'+INP+'"></label><label style="display:flex;gap:10px;align-items:center"><input data-on type="checkbox" '+(x.on?'checked':'')+' style="width:22px;height:22px"> แสดงในหน้าขาย</label>');
+  m.querySelector('[data-ok]').onclick=function(){var p=m.querySelector('[data-p]').value,o={op:'menu',id:id};if(p===''||isNaN(+p)||+p<0){m.querySelector('[data-err]').textContent='ใส่ราคาให้ถูกต้อง';return}
+    if(+p!==+x.price)o.price=+p;if(m.querySelector('[data-on]').checked!==!!x.on)o.on=!x.on;
+    if(o.price===undefined&&o.on===undefined){m.remove();return}run(m,this,function(){return edit(o)})}}
+function userModal(u){
+  var m=box('<h3 style="margin:0 0 8px">'+(u?'แก้ไข '+esc(u.name):'เพิ่มพนักงาน')+'</h3><label>ชื่อ<input data-n maxlength="40" value="'+esc(u?u.name:'')+'" style="'+INP+'"></label><label>ระดับ<select data-r style="'+INP+'">'+['staff','manager','owner'].map(function(r){return '<option value="'+r+'" '+(u&&u.role===r?'selected':'')+'>'+RN[r]+'</option>'}).join('')+'</select></label>'+
+    '<label>PIN ใหม่ '+(u?'(เว้นว่าง = ใช้ PIN เดิม)':'(ตัวเลข 4–6 หลัก)')+'<input data-pin inputmode="numeric" maxlength="6" autocomplete="off" style="'+INP+'"></label><hr style="border:0;border-top:1px solid var(--line)"><label><b>PIN ของคุณ</b> (ยืนยันว่าเป็นเจ้าของ)<input data-me type="password" inputmode="numeric" maxlength="6" autocomplete="off" style="'+INP+'"></label>');
+  async function send(o){var me=m.querySelector('[data-me]').value.trim();if(!me)throw new Error('ใส่ PIN ของคุณเพื่อยืนยัน');await edit(o,{h:await sha(shop+':'+me),sub:PUSH.sub||''})}
+  m.querySelector('[data-ok]').onclick=function(){var b=this;run(m,b,function(){return send({op:'userSave',id:u?u.id:'',name:m.querySelector('[data-n]').value,role:m.querySelector('[data-r]').value,pin:m.querySelector('[data-pin]').value.trim()})})};
+  if(u){var d=document.createElement('button');d.className='btn';d.style.cssText='margin-top:8px;background:#a8281b';d.textContent='ลบพนักงานคนนี้';m.firstChild.appendChild(d);
+    d.onclick=function(){if(!d.dataset.ok){d.dataset.ok=1;d.textContent='กดอีกครั้งเพื่อยืนยันลบ';return}run(m,d,function(){return send({op:'userDel',id:u.id})})}}}
 /* ===== แจ้งเตือน (OneSignal) ===== */
 var HASH='',PUSH={},osReady=null;
-async function post(b){var r=await fetch(SRV,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({shop:shop,h:HASH},b))}),j=await r.json();if(j.error)throw new Error(j.error);return j}
+async function post(b){var r=await fetch(SRV,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({shop:shop,h:HASH},KEY?{key:KEY}:{},b))}),j=await r.json();
+  if(j.error){if(/^AUTH/.test(j.error)&&b.action!=='auth'){relogin('กรุณาใส่ PIN อีกครั้ง');throw new Error('กรุณาเข้าสู่ระบบใหม่')}throw new Error(j.error)}return j}
 function initPush(appId){
   if(osReady)return osReady;
   osReady=new Promise(function(res,rej){
@@ -189,13 +244,13 @@ async function savePush(){
   paintPush()}
 async function start(){
   shell();paint();
-  if(!CFG){try{var j=await get({action:'getConfig'});CFG=j.config}catch(e){}}
-  if(AUTH&&CFG&&CFG.users){var okAny=false;for(var u of CFG.users){if(u.role==='owner'&&await sha(shop+':'+String(u.pin))===AUTH.h){okAny=true;break}}
-    if(!okAny){LS.del('kpos-owner-auth');AUTH=null;authed=false;clearInterval(timer);loginView('PIN เปลี่ยนแล้ว กรุณาเข้าสู่ระบบใหม่');return}
-    saveAuth()}
+  if(!KEY)try{await auth()}catch(e){if(/PIN/.test(e.message)){relogin(e.message);return}}
+  try{var j=await get({action:'getConfig'});if(j.config)CFG=j.config}catch(e){}
+  if(!authed)return;
+  saveAuth();
   shell();paint();loadSum();loadTables();
   clearInterval(timer);timer=setInterval(function(){if(document.hidden)return;if(tab==='tbl')loadTables();else if(tab==='sum')loadSum()},30000)}
-AUTH=loadAuth();if(AUTH){HASH=AUTH.h;authed=true;start()}else loginView('');
+AUTH=loadAuth();if(AUTH){HASH=AUTH.h;KEY=AUTH.key||'';authed=true;start()}else loginView('');
 if('serviceWorker' in navigator&&location.protocol==='https:'){}
 })();
 </script>
