@@ -1511,7 +1511,7 @@ A.drawerOpen=()=>{askPin(u=>{
     const rec={t:Date.now(),by:u?u.name:''};
     if(S.shift){(S.shift.drawer=S.shift.drawer||[]).push(rec);S.shift.synced=false}
     (S.drawerLog=S.drawerLog||[]).push(rec);if(S.drawerLog.length>200)S.drawerLog.splice(0,S.drawerLog.length-200);
-    saveNow();toast('เปิดลิ้นชักแล้ว · '+rec.by)
+    saveNow();syncSoon();toast('เปิดลิ้นชักแล้ว · '+rec.by)
   }).catch(e=>toast('เปิดลิ้นชักไม่ได้: '+(e&&e.message||e)))
 },'staff','เปิดลิ้นชักเก็บเงิน')};
 A.cashMove=el=>{const t=el.dataset.t;const reasons=t==='out'?['ค่าน้ำแข็ง','ซื้อวัตถุดิบ','ค่าแก๊ส','นำเงินไปฝาก','เบิกเงินพนักงาน','อื่น ๆ']:['แลกเหรียญ/แบงก์ย่อย','เติมเงินทอน','อื่น ๆ'];
