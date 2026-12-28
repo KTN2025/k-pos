@@ -608,6 +608,7 @@ function renderSell(){
         <button class="btn" id="qrBtn" data-a="qrInbox" hidden>ออเดอร์ QR</button>
         <button class="btn" id="tkBtn" data-a="qrTake" hidden>QR สั่งกลับบ้าน</button>
         <button class="btn" data-a="heldList">บิลที่พักไว้ ${held?'<span class="count">'+held+'</span>':''}</button>
+        ${window.KTNPrint&&window.KTNPrint.isApp?'<button class="btn" data-a="drawerOpen" title="ใส่ PIN เพื่อเปิดลิ้นชักเก็บเงิน">🔓 เปิดลิ้นชัก</button>':''}
         ${S.shift?`<button class="shiftchip" data-a="shiftPanel"><i></i>กะ #${S.shift.no} · ${esc(S.shift.openBy)}</button>`:`<button class="shiftchip closed" data-a="shiftOpen"><i></i>ยังไม่เปิดกะ</button>`}
       </div>
       <div class="cats" id="cats"></div>
@@ -1501,8 +1502,18 @@ A.shiftPanel=()=>{const sh=S.shift;if(!sh)return A.shiftOpen();const sm=shiftSum
       <div class="kpi"><div class="k">เงินสดที่ควรมีในลิ้นชัก</div><div class="v num">฿${fmt(sm.expected)}</div><div class="s">ตั้งต้น ${fmt(sh.float)} + ขายเงินสด ${fmt(sm.cashSales)} + เข้า ${fmt(sm.cin)}${sm.debtCash?' + รับชำระค้างจ่าย '+fmt(sm.debtCash):''} − ออก ${fmt(sm.cout)}</div></div></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-a="cashMove" data-t="in">+ เงินเข้าลิ้นชัก</button><button class="btn" data-a="cashMove" data-t="out">− เงินออกจากลิ้นชัก</button><button class="btn" data-a="shiftView" data-id="${sh.id}">ดูใบสรุปกะ</button></div>
     <div class="sect"><h3>เงินเข้า/ออกระหว่างกะ</h3></div>
+    ${(sh.drawer||[]).length?`<p class="lbl" style="margin:8px 0 0">เปิดลิ้นชักโดยไม่ขาย ${sh.drawer.length} ครั้ง: ${sh.drawer.slice(-8).map(d=>tstr(d.t)+' '+esc(d.by)).join(' · ')}</p>`:''}
     ${(sh.moves||[]).length?`<div class="tbl-wrap"><table class="data"><tbody>${sh.moves.map((m,i)=>`<tr><td class="num">${tstr(m.t)}</td><td>${m.type==='in'?'<span class="pill ok">เข้า</span>':'<span class="pill bad">ออก</span>'} ${esc(m.reason)}</td><td>${esc(m.by)}</td><td class="r num">${m.type==='in'?'+':'−'}${fmt(m.amount)}</td><td><button class="btn sm ghost" data-a="moveDel" data-i="${i}">ลบ</button></td></tr>`).join('')}</tbody></table></div>`:'<p class="lbl" style="margin:0">ยังไม่มีรายการ</p>'}
   </div></div><div class="mf"><button class="btn" data-a="close">ปิดหน้าต่าง</button><button class="btn accent" data-a="shiftClose">ปิดกะ & นับเงิน</button></div>`,'wide')};
+A.drawerOpen=()=>{askPin(u=>{
+  const P=window.KTNPrint;if(!P||!P.openDrawer)return toast('เครื่องนี้สั่งเปิดลิ้นชักไม่ได้');
+  P.openDrawer().then(()=>{
+    const rec={t:Date.now(),by:u?u.name:''};
+    if(S.shift){(S.shift.drawer=S.shift.drawer||[]).push(rec);S.shift.synced=false}
+    (S.drawerLog=S.drawerLog||[]).push(rec);if(S.drawerLog.length>200)S.drawerLog.splice(0,S.drawerLog.length-200);
+    saveNow();toast('เปิดลิ้นชักแล้ว · '+rec.by)
+  }).catch(e=>toast('เปิดลิ้นชักไม่ได้: '+(e&&e.message||e)))
+},'staff','เปิดลิ้นชักเก็บเงิน')};
 A.cashMove=el=>{const t=el.dataset.t;const reasons=t==='out'?['ค่าน้ำแข็ง','ซื้อวัตถุดิบ','ค่าแก๊ส','นำเงินไปฝาก','เบิกเงินพนักงาน','อื่น ๆ']:['แลกเหรียญ/แบงก์ย่อย','เติมเงินทอน','อื่น ๆ'];
   modal(mh(t==='out'?'เงินออกจากลิ้นชัก':'เงินเข้าลิ้นชัก')+`<div class="mb"><div class="form">
     <div class="field"><label for="cm_amt">จำนวนเงิน (บาท)</label><input id="cm_amt" type="number" inputmode="decimal" style="font-size:24px;font-weight:700;height:56px"></div>
