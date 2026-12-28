@@ -70,20 +70,21 @@ async function login(){
     var o=(j.config.users||[]).filter(function(u){return u.role==='owner'&&String(u.pin)===pin})[0];
     if(!o){loginView('PIN ไม่ถูกต้อง หรือไม่ใช่เจ้าของร้าน');return}
     CFG=j.config;LS.set('kpos-owner-shop',shop);
-    if($('#rem').checked){AUTH={shop:shop,h:await sha(shop+':'+pin)};saveAuth()}else{AUTH=null;LS.del('kpos-owner-auth')}
+    HASH=await sha(shop+':'+pin);
+    if($('#rem').checked){AUTH={shop:shop,h:HASH};saveAuth()}else{AUTH=null;LS.del('kpos-owner-auth')}
     authed=true;start()}
   catch(e){loginView('เข้าไม่ได้: '+e.message)}}
-function logout(){LS.del('kpos-owner-auth');LS.del('kpos-owner-ok');AUTH=null;authed=false;clearInterval(timer);loginView('')}
+function logout(){if(PUSH.sub&&HASH)post({action:'pushOff',sub:PUSH.sub}).catch(function(){});PUSH={};HASH='';LS.del('kpos-owner-auth');LS.del('kpos-owner-ok');AUTH=null;authed=false;clearInterval(timer);loginView('')}
 function shell(){
   var nm=(CFG&&CFG.settings&&CFG.settings.shopName)||shop;
   $('#app').innerHTML='<header><h1>'+esc(nm)+'</h1><small id="upd">กำลังโหลด…</small> <small style="float:right;cursor:pointer" id="out">ออก</small>'+
-  '<div class="tabs"><button data-t="sum">ภาพรวม</button><button data-t="tbl">โต๊ะ</button></div></header><main id="main"></main><footer>ระบบโดย KTN BUSINESS SOLUTION CO.,LTD</footer>';
+  '<div class="tabs"><button data-t="sum">ภาพรวม</button><button data-t="tbl">โต๊ะ</button><button data-t="ntf">🔔 แจ้งเตือน</button></div></header><main id="main"></main><footer>ระบบโดย KTN BUSINESS SOLUTION CO.,LTD</footer>';
   $('#out').onclick=logout;
-  document.querySelectorAll('.tabs button').forEach(function(b){b.onclick=function(){tab=b.dataset.t;paint();if(tab==='tbl')loadTables();else loadSum()}});
+  document.querySelectorAll('.tabs button').forEach(function(b){b.onclick=function(){tab=b.dataset.t;paint();if(tab==='tbl')loadTables();else if(tab==='sum')loadSum();else loadPush()}});
 }
 function paint(){
   document.querySelectorAll('.tabs button').forEach(function(b){b.classList.toggle('on',b.dataset.t===tab)});
-  if(tab==='sum')paintSum();else paintTbl()}
+  if(tab==='sum')paintSum();else if(tab==='tbl')paintTbl();else paintPush()}
 async function loadSum(){
   try{SUM=await get({action:'summary',days:days});stamp()}catch(e){SUM={err:e.message}}
   if(tab==='sum')paintSum()}
@@ -129,6 +130,63 @@ function tableModal(id){
     '<div class="row"><b>รวม</b><b>฿'+fmt(b.total)+'</b></div>'+(b.updatedAt?'<p class="muted">อัปเดตล่าสุด '+since(b.updatedAt)+'ที่แล้ว</p>':'')}
   var m=document.createElement('div');m.className='modal';m.innerHTML='<div>'+h+'<button class="btn" style="margin-top:12px">ปิด</button></div>';
   m.onclick=function(e){if(e.target===m||e.target.className==='btn')m.remove()};document.body.appendChild(m)}
+/* ===== แจ้งเตือน (OneSignal) ===== */
+var HASH='',PUSH={},osReady=null;
+async function post(b){var r=await fetch(SRV,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({shop:shop,h:HASH},b))}),j=await r.json();if(j.error)throw new Error(j.error);return j}
+function initPush(appId){
+  if(osReady)return osReady;
+  osReady=new Promise(function(res,rej){
+    var base=location.pathname.replace(/[^\/]*$/,'')+'push/';
+    window.OneSignalDeferred=window.OneSignalDeferred||[];
+    window.OneSignalDeferred.push(async function(O){try{await O.init({appId:appId,serviceWorkerPath:base.slice(1)+'OneSignalSDKWorker.js',serviceWorkerParam:{scope:base}});res(O)}catch(e){rej(e)}});
+    var sc=document.createElement('script');sc.src='https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js';sc.onerror=function(){rej(new Error('โหลดบริการแจ้งเตือนไม่ได้'))};document.head.appendChild(sc)});
+  osReady.catch(function(){osReady=null});
+  return osReady}
+function standalone(){return window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}
+function subId(){var O=PUSH.O;return O&&O.User.PushSubscription.optedIn&&O.User.PushSubscription.id||''}
+async function loadPush(){
+  if(PUSH.busy)return;PUSH.busy=true;PUSH.err='';
+  try{
+    var iOS=/iPad|iPhone|iPod/.test(navigator.userAgent);
+    if(iOS&&!standalone())PUSH.state='home';
+    else{
+      var i;try{i=await get({action:'pushInfo'})}catch(e){i={}}
+      if(!i.appId)PUSH.state='server';
+      else{PUSH.O=await initPush(i.appId);
+        if(!PUSH.O.Notifications.isPushSupported())PUSH.state='unsupported';
+        else{PUSH.sub=subId();PUSH.prefs=null;
+          if(PUSH.sub)PUSH.prefs=(await post({action:'pushGet',sub:PUSH.sub})).prefs;
+          PUSH.state=PUSH.prefs?'on':'off'}}}
+  }catch(e){PUSH.state='off';PUSH.err=e.message}
+  PUSH.busy=false;if(tab==='ntf')paintPush()}
+var KINDS=[['open','เปิดกะ','ใครเปิด กี่โมง เงินทอนตั้งต้น'],['close','ปิดกะ','ยอดขาย เงินสด/โอน เงินขาด-เกิน'],['transfer','ยอดโอนเข้า','ตามที่แคชเชียร์กดรับในเครื่องร้าน'],['drawer','เปิดลิ้นชักโดยไม่ขาย','ใครเปิด ตอนกี่โมง (ระหว่างเปิดกะ)']];
+function paintPush(){
+  var st=PUSH.state,h='';
+  if(!st)h='<p class="muted">กำลังโหลด…</p>';
+  else if(st==='home')h='<div class="panel"><h3>เพิ่มไปยังหน้าจอโฮมก่อน</h3><p>iPhone/iPad: กดปุ่มแชร์ › เพิ่มไปยังหน้าจอโฮม แล้วเปิดจากไอคอน "K-POS เจ้าของ"</p></div>';
+  else if(st==='server')h='<div class="panel"><h3>ยังไม่เปิดใช้การแจ้งเตือน</h3><p class="muted">ระบบหลังบ้านยังไม่ได้ติดตั้งส่วนแจ้งเตือน ติดต่อ KTN BUSINESS SOLUTION</p></div>';
+  else if(st==='unsupported')h='<div class="panel"><p>เครื่องหรือเบราว์เซอร์นี้รับการแจ้งเตือนไม่ได้ (iPhone ต้อง iOS 16.4 ขึ้นไป)</p></div>';
+  else{
+    var p=PUSH.prefs||{open:true,close:true,transfer:true,min:0,drawer:true};
+    h='<div class="panel"><h3>เลือกเรื่องที่จะให้เด้ง</h3>'+KINDS.map(function(k){return '<label class="row" style="justify-content:flex-start;gap:12px;align-items:center"><input type="checkbox" id="n_'+k[0]+'" '+(p[k[0]]?'checked':'')+' style="width:22px;height:22px"><span><b>'+k[1]+'</b><br><small class="muted">'+k[2]+'</small></span></label>'}).join('')+
+      '<div style="margin-top:10px">ยอดโอนตั้งแต่ <input id="n_min" type="number" inputmode="numeric" min="0" value="'+(p.min||0)+'" style="width:100px;font:inherit;padding:6px;border:1px solid var(--line);border-radius:8px"> บาท <small class="muted">(0 = ทุกบิล)</small></div></div>'+
+      (PUSH.err?'<div class="err">'+esc(PUSH.err)+'</div>':'')+(PUSH.msg?'<p class="muted">'+esc(PUSH.msg)+'</p>':'')+
+      '<button class="btn" id="n_save" style="margin-top:12px">'+(st==='on'?'บันทึก':'เปิดรับการแจ้งเตือน')+'</button>'+
+      (st==='on'?'<button class="btn" id="n_test" style="margin-top:8px;background:#6b6b6b">ส่งแจ้งเตือนทดสอบ</button><button class="btn" id="n_off" style="margin-top:8px;background:#a8281b">ปิดการแจ้งเตือนเครื่องนี้</button>':'')}
+  $('#main').innerHTML=h;
+  if($('#n_save'))$('#n_save').onclick=savePush;
+  if($('#n_test'))$('#n_test').onclick=function(){act({action:'pushTest',sub:PUSH.sub},'ส่งแล้ว รอสักครู่')};
+  if($('#n_off'))$('#n_off').onclick=async function(){await act({action:'pushOff',sub:PUSH.sub},'ปิดแล้ว');if(!PUSH.err){PUSH.prefs=null;PUSH.state='off';paintPush()}}}
+async function act(b,ok){PUSH.err='';PUSH.msg='';try{await post(b);PUSH.msg=ok}catch(e){PUSH.err=e.message}paintPush()}
+async function savePush(){
+  var prefs={min:+$('#n_min').value||0};KINDS.forEach(function(k){prefs[k[0]]=$('#n_'+k[0]).checked});
+  PUSH.err='';PUSH.msg='';$('#n_save').textContent='กำลังบันทึก…';
+  try{
+    if(!subId()){await PUSH.O.User.PushSubscription.optIn();for(var i=0;i<20&&!subId();i++)await new Promise(function(r){setTimeout(r,500)})}
+    PUSH.sub=subId();if(!PUSH.sub)throw new Error('ยังไม่ได้อนุญาตการแจ้งเตือน ให้เปิดในการตั้งค่าของเครื่อง แล้วลองอีกครั้ง');
+    await post({action:'pushSub',sub:PUSH.sub,prefs:prefs});PUSH.prefs=prefs;PUSH.state='on';PUSH.msg='บันทึกแล้ว'
+  }catch(e){PUSH.err=e.message;PUSH.prefs=prefs}
+  paintPush()}
 async function start(){
   shell();paint();
   if(!CFG){try{var j=await get({action:'getConfig'});CFG=j.config}catch(e){}}
@@ -136,8 +194,8 @@ async function start(){
     if(!okAny){LS.del('kpos-owner-auth');AUTH=null;authed=false;clearInterval(timer);loginView('PIN เปลี่ยนแล้ว กรุณาเข้าสู่ระบบใหม่');return}
     saveAuth()}
   shell();paint();loadSum();loadTables();
-  clearInterval(timer);timer=setInterval(function(){if(document.hidden)return;if(tab==='tbl')loadTables();else loadSum()},30000)}
-AUTH=loadAuth();if(AUTH){authed=true;start()}else loginView('');
+  clearInterval(timer);timer=setInterval(function(){if(document.hidden)return;if(tab==='tbl')loadTables();else if(tab==='sum')loadSum()},30000)}
+AUTH=loadAuth();if(AUTH){HASH=AUTH.h;authed=true;start()}else loginView('');
 if('serviceWorker' in navigator&&location.protocol==='https:'){}
 })();
 </script>
